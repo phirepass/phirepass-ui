@@ -1,18 +1,14 @@
 import { query } from "@/app/lib/db";
 import { fetch_github_token, fetch_github_user } from "@/app/lib/github";
 import {
-    buildAuthCookie,
     buildCookie,
     buildMfaChallengeCookie,
     clearAuthCookie,
     signMfaChallenge,
-    signSession,
 } from "@/app/lib/auth";
-import { ensurePersonalOrg } from "@/app/lib/authz";
-import { claimInvitations } from "@/app/lib/org";
-import { invitePath, PENDING_INVITATION_COOKIE, readCookie } from "@/app/lib/invitation-link";
 import { isMfaEnabled } from "@/app/lib/mfa";
-import { clearServiceReturnCookie, safeServiceUrl, SERVICE_RETURN_COOKIE } from "@/app/lib/service-return";
+import { effectiveRequestUrl } from "@/app/lib/request-url";
+import { bootstrapMembership, sessionCookies, signedInDestination } from "@/app/lib/sign-in";
 import { IS_MFA_ENABLED } from "@/lib/mfa-feature";
 import { UserInfo } from "@/app/lib/types";
 import { empty_response, json_response } from "@/app/lib/framework";
@@ -52,40 +48,6 @@ async function create_github_user(userInfo: UserInfo) {
     return result.rows[0];
 }
 
-function get_effective_request_url(req: Request): URL {
-    const requestUrl = new URL(req.url);
-
-    const forwardedHostHeader = req.headers.get("x-forwarded-host") || requestUrl.host;
-    const forwardedPortHeader = req.headers.get("x-forwarded-port") || requestUrl.port;
-    const forwardedProtHeader = req.headers.get("x-forwarded-proto") || requestUrl.protocol.replace(":", "");
-
-    const forwardedHost = forwardedHostHeader
-        ?.split(",")[0]
-        .trim();
-    const forwardedPort = forwardedPortHeader
-        ?.split(",")[0]
-        .trim();
-    const forwardedProt = forwardedProtHeader
-        ?.split(",")[0]
-        .trim()
-        .replace(/:$/, "")
-        .toLowerCase();
-
-    if (forwardedHost) {
-        requestUrl.host = forwardedHost;
-    }
-
-    if (forwardedPort && !forwardedHost?.includes(":")) {
-        requestUrl.port = forwardedPort;
-    }
-
-    if (forwardedProt === "http" || forwardedProt === "https") {
-        requestUrl.protocol = `${forwardedProt}:`;
-    }
-
-    return requestUrl;
-}
-
 export async function GET(req: Request) {
     const { searchParams } = new URL(req.url);
     const code = searchParams.get("code");
@@ -111,28 +73,11 @@ export async function GET(req: Request) {
             throw new Error("User could not be created");
         }
 
-        /**
-         * Place the account in an organisation before it has a session.
-         *
-         * Order matters. Invitations are claimed first, so somebody who was
-         * asked into a team lands in that team rather than in a personal
-         * workspace they will never open; `ensurePersonalOrg` then creates one
-         * only for an account that joined nothing — it is a no-op for everybody
-         * else, because it starts by reading the membership it might create.
-         *
-         * Neither is allowed to fail the sign-in. An account with no membership
-         * is repaired by `requireSession` on its first authenticated request, so
-         * the worst case of an outage here is one extra query later, not a
-         * person who cannot get in.
-         */
-        try {
-            await claimInvitations(existingUser.id, existingUser.email);
-            await ensurePersonalOrg(existingUser.id);
-        } catch (orgError) {
-            console.warn(`[server][get][${req.url}] organisation bootstrap deferred:`, orgError);
-        }
+        // Before the session, so the first page it opens is in the right
+        // workspace. Never fails the sign-in.
+        await bootstrapMembership(existingUser, `get][${req.url}`);
 
-        const requestUrl = get_effective_request_url(req);
+        const requestUrl = effectiveRequestUrl(req);
 
         // Also set a short-lived GitHub token cookie for server-side profile fetches
         const cookieDomain =
@@ -173,36 +118,16 @@ export async function GET(req: Request) {
             return empty_response(302, headers);
         }
 
-        // 7 days
-        const maxAge = 7 * 24 * 60 * 60;
-        const token = signSession(existingUser.id, "github", maxAge);
-
-        /**
-         * An invitation opened before signing in comes back to its own route
-         * rather than to the dashboard.
-         *
-         * `claimInvitations` above has almost certainly already granted the
-         * membership — it claims by address, and the address is what just
-         * authenticated — but it deliberately does not move somebody who is
-         * already settled elsewhere. Opening the link is that person saying
-         * where they want to be, so /invite/[token] gets to say it, land them in
-         * that workspace, and leave the notice that says so.
-         */
-        const cookieHeader = req.headers.get("cookie");
-        const pending = readCookie(cookieHeader, PENDING_INVITATION_COOKIE);
-        const service = safeServiceUrl(readCookie(cookieHeader, SERVICE_RETURN_COOKIE));
         const destination = new URL(
-            // The service first: it is what this sign-in was started to reach.
-            // `claimInvitations` has already granted any invitation by address.
-            service ?? (pending ? invitePath(pending) : "/dashboard/nodes"),
+            signedInDestination(req.headers.get("cookie")),
             requestUrl.origin,
         );
-        const authCookie = buildAuthCookie(token, maxAge, cookieDomain);
 
         const headers = new Headers();
         headers.set("Location", destination.toString());
-        headers.append("Set-Cookie", authCookie);
-        headers.append("Set-Cookie", clearServiceReturnCookie());
+        for (const cookie of sessionCookies(existingUser.id, "github")) {
+            headers.append("Set-Cookie", cookie);
+        }
         // headers.append("Set-Cookie", ghCookie);
 
         return empty_response(302, headers);

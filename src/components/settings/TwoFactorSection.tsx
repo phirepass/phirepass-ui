@@ -530,7 +530,7 @@ export function TwoFactorSection() {
  * is disabled while the request is in flight, a disabled input drops focus, and
  * without this the retry has to start with a click.
  */
-function CodeField({
+export function CodeField({
     value,
     onChange,
     disabled,
