@@ -1,19 +1,9 @@
-import {
-    buildAuthCookie,
-    clearMfaChallengeCookie,
-    cookieDomain,
-    readMfaChallenge,
-    signSession,
-} from '@/app/lib/auth';
+import { readMfaChallenge } from '@/app/lib/auth';
 import { json_response } from '@/app/lib/framework';
 import { verifySecondFactor } from '@/app/lib/mfa';
 import { outcomeResponse, readSubmittedCode } from '@/app/lib/mfa-outcome';
 import { mfaGate } from '@/lib/mfa-feature';
-import { invitePath, PENDING_INVITATION_COOKIE, readCookie } from '@/app/lib/invitation-link';
-import { clearServiceReturnCookie, safeServiceUrl, SERVICE_RETURN_COOKIE } from '@/app/lib/service-return';
-
-/** Matches the session the OAuth callback issues when 2FA is off. */
-const SESSION_SECONDS = 7 * 24 * 60 * 60;
+import { sessionCookies, signedInDestination } from '@/app/lib/sign-in';
 
 /**
  * The second half of sign-in: turns a challenge cookie plus a correct code into
@@ -48,23 +38,13 @@ export async function POST(req: Request) {
         const outcome = await verifySecondFactor(challenge.userId, code);
         if (outcome !== 'ok') return outcomeResponse(outcome);
 
-        const domain = cookieDomain();
-        const session = signSession(challenge.userId, challenge.provider, SESSION_SECONDS);
-
-        const headers = new Headers({ 'Content-Type': 'application/json' });
-        headers.append('Set-Cookie', buildAuthCookie(session, SESSION_SECONDS, domain));
-        headers.append('Set-Cookie', clearMfaChallengeCookie(domain));
-        headers.append('Set-Cookie', clearServiceReturnCookie());
-
         // The same hand-off the OAuth callback makes, for the account that had
-        // a second factor in the way: an invitation opened before signing in is
-        // still parked in a cookie, and this is the first moment there is a
-        // session to accept it with.
-        // A service parked by /auth/return comes first, as it does there.
-        const cookieHeader = req.headers.get('cookie');
-        const pending = readCookie(cookieHeader, PENDING_INVITATION_COOKIE);
-        const service = safeServiceUrl(readCookie(cookieHeader, SERVICE_RETURN_COOKIE));
-        const redirect = service ?? (pending ? invitePath(pending) : '/dashboard/nodes');
+        // a second factor in the way.
+        const headers = new Headers({ 'Content-Type': 'application/json' });
+        for (const cookie of sessionCookies(challenge.userId, challenge.provider)) {
+            headers.append('Set-Cookie', cookie);
+        }
+        const redirect = signedInDestination(req.headers.get('cookie'));
 
         return new Response(JSON.stringify({ redirect }), {
             status: 200,

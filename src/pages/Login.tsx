@@ -1,6 +1,7 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { browserSupportsWebAuthn, startAuthentication } from '@simplewebauthn/browser';
 import { PhirepassLogo } from '@/components/PhirepassLogo';
 import { useRouter } from 'next/navigation'
 import Link from 'next/link';
@@ -8,7 +9,8 @@ import { useRuntimeConfig } from '@/components/RuntimeConfigProvider';
 import { Button } from '@/components/ui/button';
 import { PasswordStrengthIndicator } from '@/components/PasswordStrengthIndicator';
 import { toast } from '@/components/ui/sonner';
-import { Eye, EyeOff } from 'lucide-react';
+import { Eye, EyeOff, Fingerprint, Loader2 } from 'lucide-react';
+import { wasCancelled } from '@/lib/passkey-client';
 import { AuthShowcase } from '@/components/AuthShowcase';
 import { LegalLinks } from '@/components/LegalLinks';
 
@@ -19,6 +21,62 @@ export default function Login() {
     const [isLoading, setIsLoading] = useState(false);
     const { config, isLoading: isConfigLoading } = useRuntimeConfig();
     const router = useRouter();
+    const [passkeySupported, setPasskeySupported] = useState(false);
+    const [passkeyBusy, setPasskeyBusy] = useState(false);
+
+    // After mount, not during render: the server has no `window`, and a button
+    // that renders on one side only would be a hydration mismatch.
+    useEffect(() => {
+        const detect = async () => {
+            setPasskeySupported(browserSupportsWebAuthn());
+        };
+        void detect();
+    }, []);
+
+    /**
+     * Passkey sign-in: a challenge from the server, the system sheet (Face ID,
+     * Touch ID, fingerprint), then the signed response back. The server sets
+     * the session and says where to go, exactly as the GitHub callback would.
+     */
+    const handlePasskeyLogin = async () => {
+        setPasskeyBusy(true);
+        try {
+            const optionsResponse = await fetch('/api/auth/passkeys/login/options', { method: 'POST' });
+            const options = await optionsResponse.json().catch(() => ({}));
+            if (!optionsResponse.ok) {
+                toast.error(options.error || 'Passkey sign-in is not available right now.');
+                return;
+            }
+
+            let credential;
+            try {
+                credential = await startAuthentication({ optionsJSON: options });
+            } catch (e) {
+                if (!wasCancelled(e)) toast.error('Your device could not use a passkey.');
+                return;
+            }
+
+            const verifyResponse = await fetch('/api/auth/passkeys/login', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ response: credential }),
+            });
+            const result = await verifyResponse.json().catch(() => ({}));
+            if (!verifyResponse.ok) {
+                toast.error(result.error || 'That passkey could not be used to sign in.');
+                return;
+            }
+
+            // A full navigation, not router.push: the destination can be a
+            // proxied service on another host, and the dashboard should start
+            // from a clean load with the new session cookie.
+            window.location.assign(result.redirect || '/dashboard/nodes');
+        } catch {
+            toast.error('Could not reach the server.');
+        } finally {
+            setPasskeyBusy(false);
+        }
+    };
 
     const handleLogin = async (e: React.FormEvent) => {
         e.preventDefault();
@@ -87,6 +145,30 @@ export default function Login() {
 
                         {/* Login Form */}
                         <div className="space-y-6">
+                            {/* Passkey: only where the browser can do WebAuthn.
+                                Works for anyone who has added one in Settings;
+                                accounts are still created through GitHub. */}
+                            {passkeySupported ? (
+                                <div className="space-y-2">
+                                    <Button
+                                        type="button"
+                                        className="h-12 w-full gap-2 rounded-xl text-sm font-semibold"
+                                        onClick={handlePasskeyLogin}
+                                        disabled={passkeyBusy}
+                                    >
+                                        {passkeyBusy ? (
+                                            <Loader2 className="h-5 w-5 animate-spin" />
+                                        ) : (
+                                            <Fingerprint className="h-5 w-5" />
+                                        )}
+                                        Sign in with a passkey
+                                    </Button>
+                                    <p className="text-center text-xs text-muted-foreground">
+                                        Face ID, Touch ID or fingerprint. Add one in Settings after signing in with GitHub.
+                                    </p>
+                                </div>
+                            ) : null}
+
                             {/* OAuth Buttons */}
                             <div className="grid grid-cols-2 gap-3">
                                 <Button

@@ -11,6 +11,7 @@ import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
 import { STALE_DEVICE_DAYS } from '@/components/notifications/notification-display';
 import { TwoFactorSection } from '@/components/settings/TwoFactorSection';
+import { PasskeysSection } from '@/components/settings/PasskeysSection';
 import {
     DEMO_DEVICE_SPECS,
     DEMO_MONITOR_SPECS,
@@ -205,6 +206,8 @@ export default function SettingsPage() {
                     </div>
                 </div>
             </section>
+
+            <PasskeysSection />
 
             <TwoFactorSection />
 
