@@ -278,6 +278,8 @@ class DemoChannel implements ChannelLike {
         upload.parts[chunkIndex] = data.slice();
         const host = this.host;
         this.later(Math.max(4, (chunkSize / BYTES_PER_SECOND) * 1000), () => {
+            // Cancelled while this chunk was "in flight": nothing lands.
+            if (this.uploads.get(uploadId) !== upload) return;
             if (upload.parts.filter(Boolean).length === upload.totalChunks) {
                 this.uploads.delete(uploadId);
                 // Small text files keep their contents, so `cat` in the shell
@@ -305,6 +307,18 @@ class DemoChannel implements ChannelLike {
             if (result.ok) this.emit({ type: 'SFTPOpResult', sid, msg_id: msgId ?? undefined, result: { result: 'Done' } });
             else this.fail(result.error, msgId);
         });
+    }
+
+    // As the agent does (PHSS-REL-006): a cancelled upload leaves no file, and
+    // either cancel is answered Done whether or not anything was running.
+    send_sftp_cancel_upload(_nodeId: string, sid: number, uploadId: number, msgId?: number | null) {
+        this.uploads.delete(uploadId);
+        this.op(msgId, sid, () => ({ ok: true }));
+    }
+
+    // Demo downloads hold nothing between chunks, so there is nothing to stop.
+    send_sftp_cancel_download(_nodeId: string, sid: number, _downloadId: number, msgId?: number | null) {
+        this.op(msgId, sid, () => ({ ok: true }));
     }
 
     send_sftp_mkdir(_nodeId: string, sid: number, path: string, msgId?: number | null) {
