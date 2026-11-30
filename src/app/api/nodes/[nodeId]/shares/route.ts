@@ -46,6 +46,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ nodeId: string
             user_id?: unknown;
             services?: unknown;
             expires_at?: unknown;
+            accounts?: unknown;
         };
 
         return json_response(
@@ -56,6 +57,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ nodeId: string
                 payload.user_id,
                 payload.services,
                 payload.expires_at,
+                payload.accounts,
             ),
             200,
         );

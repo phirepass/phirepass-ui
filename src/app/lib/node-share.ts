@@ -28,6 +28,7 @@
 import { query } from './db';
 import { AuthzError, nodeManageScope, scopeAt, type Session } from './authz';
 import { LIVE_SHARE } from './scope';
+import { isValidAccount } from './login-policy';
 import {
     SHAREABLE_SERVICES,
     type NodeShare,
@@ -108,6 +109,44 @@ function normalizeServices(value: unknown): ShareableService[] {
 }
 
 /**
+ * The accounts a share lets its grantee sign in as (PHSS-SEC-004), normalised,
+ * `[]` for any account, or `null` when the request did not say.
+ *
+ * `null` is not `[]`: a request that leaves `accounts` out keeps whatever the
+ * share already had (the `COALESCE` in `createShare`), so adding a member or
+ * an older dialog re-saving services cannot widen a share back to every
+ * account. Saying `[]` is how somebody asks for any account.
+ *
+ * Refuses a name it would not store rather than dropping it, for the same
+ * reason `normalizeServices` does: a share that silently allows less than its
+ * author typed is a support conversation, and one that allows more is worse.
+ */
+function normalizeAccounts(value: unknown): string[] | null {
+    if (value === undefined || value === null) {
+        return null;
+    }
+    if (!Array.isArray(value)) {
+        throw new AuthzError(400, 'Accounts must be a list');
+    }
+    const chosen: string[] = [];
+    for (const entry of value) {
+        if (typeof entry !== 'string') {
+            throw new AuthzError(400, 'Accounts must be a list of account names');
+        }
+        const name = entry.trim();
+        if (!name) continue;
+        if (!isValidAccount(name)) {
+            throw new AuthzError(400, `${entry} is not an account name this can store`);
+        }
+        if (!chosen.includes(name)) chosen.push(name);
+    }
+    if (chosen.length > 32) {
+        throw new AuthzError(400, 'A share can name at most 32 accounts');
+    }
+    return chosen;
+}
+
+/**
  * When a share should stop granting, as an ISO string, or `null` for never.
  *
  * A date already in the past is refused rather than stored: it would be a row
@@ -184,7 +223,7 @@ export async function listShares(
     const { orgId, ownerId } = await shareableNode(session, id);
 
     const shares = await query(
-        `SELECT s.id, s.audience, s.grantee_id, s.services, s.expires_at, s.created_at,
+        `SELECT s.id, s.audience, s.grantee_id, s.services, s.accounts, s.expires_at, s.created_at,
                 u.email AS grantee_email, u.username AS grantee_username, u.avatar_url AS grantee_avatar_url,
                 g.username AS granted_by_username, g.email AS granted_by_email
          FROM node_shares s
@@ -252,6 +291,7 @@ export async function createShare(
     granteeId: unknown,
     services?: unknown,
     expiresAt?: unknown,
+    accounts?: unknown,
 ): Promise<{ shares: NodeShare[]; candidates: ShareCandidate[] }> {
     const id = requireUuid(nodeId, 'node id');
     const { orgId, ownerId } = await shareableNode(session, id);
@@ -264,16 +304,18 @@ export async function createShare(
     // that changed nothing rather than a 400 after a partial write.
     const chosen = normalizeServices(services);
     const expiry = normalizeExpiry(expiresAt);
+    const allowedAccounts = normalizeAccounts(accounts);
 
     if ((audience as ShareAudience) === 'org') {
         await query(
-            `INSERT INTO node_shares (node_id, org_id, audience, granted_by, services, expires_at)
-             VALUES ($1, $2, 'org', $3, $4, $5)
+            `INSERT INTO node_shares (node_id, org_id, audience, granted_by, services, expires_at, accounts)
+             VALUES ($1, $2, 'org', $3, $4, $5, COALESCE($6::text[], '{}'))
              ON CONFLICT (node_id) WHERE audience = 'org' AND revoked_at IS NULL
              DO UPDATE SET services = EXCLUDED.services,
                            expires_at = EXCLUDED.expires_at,
-                           granted_by = EXCLUDED.granted_by`,
-            [id, orgId, session.userId, chosen, expiry],
+                           granted_by = EXCLUDED.granted_by,
+                           accounts = COALESCE($6::text[], node_shares.accounts)`,
+            [id, orgId, session.userId, chosen, expiry, allowedAccounts],
         );
 
         return listShares(session, id);
@@ -295,16 +337,17 @@ export async function createShare(
      * this is the guard that keeps a node inside its tenant.
      */
     const written = await query(
-        `INSERT INTO node_shares (node_id, org_id, audience, grantee_id, granted_by, services, expires_at)
-         SELECT $1, $2, 'member', $3, $4, $5, $6
+        `INSERT INTO node_shares (node_id, org_id, audience, grantee_id, granted_by, services, expires_at, accounts)
+         SELECT $1, $2, 'member', $3, $4, $5, $6, COALESCE($7::text[], '{}')
           WHERE EXISTS (SELECT 1 FROM organization_members m
                          WHERE m.org_id = $2 AND m.user_id = $3 AND m.status = 'active')
          ON CONFLICT (node_id, grantee_id) WHERE audience = 'member' AND revoked_at IS NULL
          DO UPDATE SET services = EXCLUDED.services,
                        expires_at = EXCLUDED.expires_at,
-                       granted_by = EXCLUDED.granted_by
+                       granted_by = EXCLUDED.granted_by,
+                       accounts = COALESCE($7::text[], node_shares.accounts)
          RETURNING id`,
-        [id, orgId, grantee, session.userId, chosen, expiry],
+        [id, orgId, grantee, session.userId, chosen, expiry, allowedAccounts],
     );
 
     /*

@@ -34,6 +34,9 @@ import initChannel, { Channel } from 'phirepass-channel';
 import { toast } from 'sonner';
 import { clearCachedNodes, getCachedNodes, readCachedEnvelope, setCachedNodes } from '@/lib/nodesCache';
 import { removeService, saveService } from '@/lib/service-mutations';
+import { createServiceWithLogin, updateServiceWithLogin } from '@/lib/service-login';
+import { formatAccounts, isValidAccount, parseAccounts, readLoginPolicy } from '@/app/lib/login-policy';
+import { Switch } from '@/components/ui/switch';
 import {
     Pagination,
     PaginationContent,
@@ -264,6 +267,10 @@ export default function Nodes() {
     const [enableSshPort, setEnableSshPort] = useState('22');
     const [enableSshUsername, setEnableSshUsername] = useState('');
     const [enableSshPassword, setEnableSshPassword] = useState('');
+    // PHSS-SEC-004: which accounts this service may be signed in as. Root is
+    // refused by default for a new service; an existing one shows what it has.
+    const [enableSshAllowedUsers, setEnableSshAllowedUsers] = useState('');
+    const [enableSshDenyRoot, setEnableSshDenyRoot] = useState(true);
     const [enableSshSubmitting, setEnableSshSubmitting] = useState(false);
     const [enableSshError, setEnableSshError] = useState<string | null>(null);
     // RDP dialog state. There are no credential fields: CredSSP runs in the
@@ -300,6 +307,10 @@ export default function Nodes() {
     const [enableSftpPort, setEnableSftpPort] = useState('22');
     const [enableSftpUsername, setEnableSftpUsername] = useState('');
     const [enableSftpPassword, setEnableSftpPassword] = useState('');
+    // PHSS-SEC-004: which accounts this service may be signed in as. Root is
+    // refused by default for a new service; an existing one shows what it has.
+    const [enableSftpAllowedUsers, setEnableSftpAllowedUsers] = useState('');
+    const [enableSftpDenyRoot, setEnableSftpDenyRoot] = useState(true);
     const [enableSftpSubmitting, setEnableSftpSubmitting] = useState(false);
     const [enableSftpError, setEnableSftpError] = useState<string | null>(null);
     const [disableSftpDialogOpen, setDisableSftpDialogOpen] = useState(false);
@@ -715,6 +726,7 @@ export default function Nodes() {
         username?: string | null;
         password?: string | null;
         scheme?: 'http' | 'https' | null;
+        login?: unknown;
     };
 
     /**
@@ -775,6 +787,9 @@ export default function Nodes() {
         setEnableSshPort(detail?.port ? String(detail.port) : '22');
         setEnableSshUsername(detail?.username ?? '');
         setEnableSshPassword(detail?.password ?? '');
+        const loginSsh = readLoginPolicy(detail?.login);
+        setEnableSshAllowedUsers(formatAccounts(loginSsh?.allowed_users ?? []));
+        setEnableSshDenyRoot(loginSsh?.deny_root ?? false);
         setEnableSshLoadingDetails(false);
     };
 
@@ -793,6 +808,9 @@ export default function Nodes() {
         setEnableSftpPort(detail?.port ? String(detail.port) : '22');
         setEnableSftpUsername(detail?.username ?? '');
         setEnableSftpPassword(detail?.password ?? '');
+        const loginSftp = readLoginPolicy(detail?.login);
+        setEnableSftpAllowedUsers(formatAccounts(loginSftp?.allowed_users ?? []));
+        setEnableSftpDenyRoot(loginSftp?.deny_root ?? false);
         setEnableSftpLoadingDetails(false);
     };
 
@@ -824,6 +842,8 @@ export default function Nodes() {
         setEnableSshPort('22');
         setEnableSshUsername('');
         setEnableSshPassword('');
+        setEnableSshAllowedUsers('');
+        setEnableSshDenyRoot(true);
         setEnableSshError(null);
         setEnableSshDialogOpen(true);
     };
@@ -952,6 +972,8 @@ export default function Nodes() {
         setEnableSftpPort('22');
         setEnableSftpUsername('');
         setEnableSftpPassword('');
+        setEnableSftpAllowedUsers('');
+        setEnableSftpDenyRoot(true);
         setEnableSftpError(null);
         setEnableSftpDialogOpen(true);
     };
@@ -1089,6 +1111,11 @@ export default function Nodes() {
             const portNum = parseInt(enableSshPort, 10) || 22;
             const username = enableSshUsername || null;
             const password = enableSshPassword || null;
+            const login = { allowedUsers: parseAccounts(enableSshAllowedUsers), denyRoot: enableSshDenyRoot };
+            const badAccount = login.allowedUsers.find((u) => !isValidAccount(u));
+            if (badAccount) {
+                throw new Error(`${badAccount} is not an account name`);
+            }
             const isUpdate = enableSshMode === 'update';
             const serviceId = enableSshServiceId;
             const responseType = isUpdate ? 'UpdateServiceResponse' : 'CreateServiceResponse';
@@ -1121,9 +1148,9 @@ export default function Nodes() {
 
                 channel.on_protocol_message_type('AuthSuccess', () => {
                     if (isUpdate && serviceId) {
-                        channel.update_service(nodeId, serviceId, 'ssh', name, host, portNum, username, password, null, null);
+                        updateServiceWithLogin(channel, [nodeId, serviceId, 'ssh', name, host, portNum, username, password, null], login);
                     } else {
-                        channel.create_service(nodeId, 'ssh', name, host, portNum, username, password, null, null);
+                        createServiceWithLogin(channel, [nodeId, 'ssh', name, host, portNum, username, password, null], login);
                     }
                 });
 
@@ -1280,6 +1307,11 @@ export default function Nodes() {
             const portNum = parseInt(enableSftpPort, 10) || 22;
             const username = enableSftpUsername || null;
             const password = enableSftpPassword || null;
+            const login = { allowedUsers: parseAccounts(enableSftpAllowedUsers), denyRoot: enableSftpDenyRoot };
+            const badAccount = login.allowedUsers.find((u) => !isValidAccount(u));
+            if (badAccount) {
+                throw new Error(`${badAccount} is not an account name`);
+            }
             const isUpdate = enableSftpMode === 'update';
             const serviceId = enableSftpServiceId;
             const responseType = isUpdate ? 'UpdateServiceResponse' : 'CreateServiceResponse';
@@ -1312,9 +1344,9 @@ export default function Nodes() {
 
                 channel.on_protocol_message_type('AuthSuccess', () => {
                     if (isUpdate && serviceId) {
-                        channel.update_service(nodeId, serviceId, 'sftp', name, host, portNum, username, password, null, null);
+                        updateServiceWithLogin(channel, [nodeId, serviceId, 'sftp', name, host, portNum, username, password, null], login);
                     } else {
-                        channel.create_service(nodeId, 'sftp', name, host, portNum, username, password, null, null);
+                        createServiceWithLogin(channel, [nodeId, 'sftp', name, host, portNum, username, password, null], login);
                     }
                 });
 
@@ -1904,6 +1936,29 @@ export default function Nodes() {
                                         disabled={enableSshSubmitting}
                                     />
                                 </div>
+                                <div>
+                                    <label className="block text-sm font-medium mb-1">Allowed accounts</label>
+                                    <Input
+                                        value={enableSshAllowedUsers}
+                                        onChange={(event) => setEnableSshAllowedUsers(event.target.value)}
+                                        placeholder="deploy, backup (empty: any account)"
+                                        spellCheck={false}
+                                        autoCapitalize="off"
+                                        disabled={enableSshSubmitting}
+                                    />
+                                    <p className="mt-1 text-xs text-muted-foreground">
+                                        Compared exactly. Shares can narrow this further.
+                                    </p>
+                                </div>
+                                <div className="flex items-center justify-between gap-3">
+                                    <label htmlFor="deny-root-ssh" className="text-sm font-medium">Refuse root</label>
+                                    <Switch
+                                        id="deny-root-ssh"
+                                        checked={enableSshDenyRoot}
+                                        onCheckedChange={setEnableSshDenyRoot}
+                                        disabled={enableSshSubmitting}
+                                    />
+                                </div>
                                 {enableSshError && (
                                     <p className="text-sm text-destructive">{enableSshError}</p>
                                 )}
@@ -2152,6 +2207,29 @@ export default function Nodes() {
                                         onChange={(event) => setEnableSftpPassword(event.target.value)}
                                         placeholder="Password"
                                         type="password"
+                                        disabled={enableSftpSubmitting}
+                                    />
+                                </div>
+                                <div>
+                                    <label className="block text-sm font-medium mb-1">Allowed accounts</label>
+                                    <Input
+                                        value={enableSftpAllowedUsers}
+                                        onChange={(event) => setEnableSftpAllowedUsers(event.target.value)}
+                                        placeholder="deploy, backup (empty: any account)"
+                                        spellCheck={false}
+                                        autoCapitalize="off"
+                                        disabled={enableSftpSubmitting}
+                                    />
+                                    <p className="mt-1 text-xs text-muted-foreground">
+                                        Compared exactly. Shares can narrow this further.
+                                    </p>
+                                </div>
+                                <div className="flex items-center justify-between gap-3">
+                                    <label htmlFor="deny-root-sftp" className="text-sm font-medium">Refuse root</label>
+                                    <Switch
+                                        id="deny-root-sftp"
+                                        checked={enableSftpDenyRoot}
+                                        onCheckedChange={setEnableSftpDenyRoot}
                                         disabled={enableSftpSubmitting}
                                     />
                                 </div>

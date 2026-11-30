@@ -8,6 +8,7 @@ import { nodeShares } from './005-node-shares';
 import { shareScope } from './006-share-scope';
 import { authChallengeKey } from './008-auth-challenge-key';
 import { passkeys } from './009-passkeys';
+import { shareAccounts } from './010-share-accounts';
 
 /**
  * Every migration, in the order they are applied.
@@ -32,6 +33,7 @@ export const MIGRATIONS: readonly Migration[] = [
     shareScope,
     authChallengeKey,
     passkeys,
+    shareAccounts,
 ];
 
 export type { Migration };

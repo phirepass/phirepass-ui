@@ -1,3 +1,4 @@
+import { readLoginPolicy, type LoginPolicy } from '@/app/lib/login-policy';
 import { json_response } from '@/app/lib/framework';
 import {
     authzErrorStatus,
@@ -23,6 +24,8 @@ type ServiceDetail = {
     username: string | null;
     password: string | null;
     scheme: 'http' | 'https' | null;
+    /** PHSS-SEC-004 login policy, for the edit dialog. Managers only, like the password. */
+    login: LoginPolicy | null;
 };
 
 /**
@@ -125,6 +128,7 @@ function toServiceDetail(entry: unknown): ServiceDetail | null {
         username: typeof raw.username === 'string' ? raw.username : null,
         password: typeof raw.password === 'string' ? raw.password : null,
         scheme: raw.scheme === 'https' ? 'https' : raw.scheme === 'http' ? 'http' : null,
+        login: readLoginPolicy(raw.login),
     };
 }
 

@@ -66,6 +66,14 @@ export interface NodeShare {
      */
     expires_at: string | null;
 
+    /**
+     * Which accounts on the machine the grantee may sign in as over SSH or
+     * SFTP (PHSS-SEC-004). **Empty means any account** the service allows,
+     * which is what every share made before `010-share-accounts` carries.
+     * Compared exactly by the server when a session opens.
+     */
+    accounts: string[];
+
     created_at: string;
 }
 

@@ -28,6 +28,7 @@
  */
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { formatAccounts, isValidAccount, parseAccounts } from '@/app/lib/login-policy';
 import { Building2, Check, ChevronDown, Clock, Loader2, Plus, Users, X } from 'lucide-react';
 import { toast } from 'sonner';
 
@@ -73,7 +74,13 @@ const EXPIRY_CHOICES: readonly { label: string; hours: number | null }[] = [
  * that made it. See `ShareScope`.
  */
 function scopeKey(share: NodeShare): string {
-    return `${share.id}:${(share.services ?? []).join(',')}:${share.expires_at ?? ''}`;
+    return `${share.id}:${(share.services ?? []).join(',')}:${(share.accounts ?? []).join(',')}:${share.expires_at ?? ''}`;
+}
+
+/** Whether the services a share opens include one you sign in to as an account. */
+function opensLogin(services: ShareableService[], available: readonly ShareableService[]): boolean {
+    const opened = services.length === 0 ? available : services;
+    return opened.includes('SSH') || opened.includes('SFTP');
 }
 
 /** What a share opens, in the fewest words that are still true. */
@@ -157,10 +164,15 @@ function ShareScope({
     share: NodeShare;
     available: readonly ShareableService[];
     disabled: boolean;
-    onSave: (services: ShareableService[], expiresAt: string | null) => void;
+    onSave: (services: ShareableService[], expiresAt: string | null, accounts: string[]) => void;
 }) {
     const [open, setOpen] = useState(false);
     const [services, setServices] = useState<ShareableService[]>(share.services ?? []);
+    const [accountsText, setAccountsText] = useState(formatAccounts(share.accounts ?? []));
+    const accounts = parseAccounts(accountsText);
+    const badAccount = accounts.find((name) => !isValidAccount(name));
+    // Accounts only mean something for a service you sign in to.
+    const signsIn = opensLogin(services, available);
     const [hours, setHours] = useState<number | null>(null);
 
     const toggle = (service: ShareableService) => {
@@ -184,7 +196,7 @@ function ShareScope({
             ? null
             : new Date(Date.now() + hours * 60 * 60 * 1000).toISOString();
 
-        onSave(services, expiresAt);
+        onSave(services, expiresAt, accounts);
         setOpen(false);
     };
 
@@ -199,6 +211,12 @@ function ShareScope({
                 <span className="truncate">{servicesLabel(share.services)}</span>
                 <span aria-hidden>·</span>
                 <span className="truncate">{expiryLabel(share.expires_at)}</span>
+                {(share.accounts ?? []).length > 0 && (
+                    <>
+                        <span aria-hidden>·</span>
+                        <span className="truncate">as {share.accounts.join(', ')}</span>
+                    </>
+                )}
                 <ChevronDown className="h-3 w-3 shrink-0" />
             </button>
         );
@@ -226,6 +244,24 @@ function ShareScope({
                 ))}
             </div>
 
+            {signsIn && (
+                <div className="space-y-1">
+                    <input
+                        className="w-full rounded-[6px] border border-hairline bg-transparent px-1.5 py-1 text-[11px] text-foreground outline-none placeholder:text-muted-foreground"
+                        value={accountsText}
+                        disabled={disabled}
+                        onChange={(event) => setAccountsText(event.target.value)}
+                        placeholder="SSH/SFTP accounts, e.g. deploy, ci (empty: any)"
+                        aria-label="Accounts this share may sign in as"
+                        spellCheck={false}
+                        autoCapitalize="off"
+                    />
+                    {badAccount && (
+                        <p className="text-[11px] text-destructive">{badAccount} is not an account name</p>
+                    )}
+                </div>
+            )}
+
             <div className="flex items-center gap-2">
                 <Clock className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
                 <select
@@ -246,7 +282,7 @@ function ShareScope({
                 <Button variant="ghost" size="sm" className="h-7 text-[11px]" onClick={() => setOpen(false)}>
                     Cancel
                 </Button>
-                <Button size="sm" className="h-7 text-[11px]" disabled={disabled} onClick={save}>
+                <Button size="sm" className="h-7 text-[11px]" disabled={disabled || Boolean(badAccount)} onClick={save}>
                     Save
                 </Button>
             </div>
@@ -383,7 +419,7 @@ export function ShareNodeDialog({ open, onOpenChange, node }: ShareNodeDialogPro
      * rewrites the live row — so a narrowed share is the same grant with a
      * smaller reach rather than a new one beside the old.
      */
-    const saveScope = useCallback((share: NodeShare, services: ShareableService[], expiresAt: string | null) => {
+    const saveScope = useCallback((share: NodeShare, services: ShareableService[], expiresAt: string | null, accounts: string[]) => {
         if (!nodeId) return;
 
         void mutate(
@@ -396,6 +432,7 @@ export function ShareNodeDialog({ open, onOpenChange, node }: ShareNodeDialogPro
                     user_id: share.grantee_id,
                     services,
                     expires_at: expiresAt,
+                    accounts,
                 }),
             },
             'Access updated',
@@ -458,7 +495,7 @@ export function ShareNodeDialog({ open, onOpenChange, node }: ShareNodeDialogPro
                                             share={orgShare}
                                             available={available}
                                             disabled={busy !== null}
-                                            onSave={(services, expiresAt) => saveScope(orgShare, services, expiresAt)}
+                                            onSave={(services, expiresAt, accounts) => saveScope(orgShare, services, expiresAt, accounts)}
                                         />
                                     ) : (
                                         <p className="mt-0.5 truncate text-[11px] leading-tight text-muted-foreground">
@@ -500,7 +537,7 @@ export function ShareNodeDialog({ open, onOpenChange, node }: ShareNodeDialogPro
                                                         share={share}
                                                         available={available}
                                                         disabled={busy !== null}
-                                                        onSave={(services, expiresAt) => saveScope(share, services, expiresAt)}
+                                                        onSave={(services, expiresAt, accounts) => saveScope(share, services, expiresAt, accounts)}
                                                     />
                                                 </div>
                                                 <Button
