@@ -46,6 +46,7 @@ import {
     PaginationNext,
     PaginationPrevious,
 } from '@/components/ui/pagination';
+import { startVisibleInterval } from '@/lib/visible-interval';
 
 // 12 fills whole rows at every grid width (1, 2, 3 and 4 columns), and the
 // compact card keeps a full page within about two screens.
@@ -212,13 +213,14 @@ export default function Nodes() {
         // nodes to show instantly; the request still runs to refresh them in the background.
         void fetchNodes(initialCachedNodes === null);
 
-        const intervalId = window.setInterval(() => {
+        // Paused while the tab is hidden; see `startVisibleInterval`.
+        const stopPolling = startVisibleInterval(() => {
             void fetchNodes(false);
         }, 15_000);
 
         return () => {
             isDisposed = true;
-            window.clearInterval(intervalId);
+            stopPolling();
         };
     }, []);
 

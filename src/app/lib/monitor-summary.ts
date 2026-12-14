@@ -248,21 +248,24 @@ export async function loadMonitorOverview(
         params,
     );
 
-    // One row per (kind, day) — an aggregate, not a per-monitor fan-out, so the
-    // panel's strip costs one `GROUP BY` regardless of how many monitors a kind
-    // holds.
+    // One row per (kind, day), read from the trigger-maintained rollup rather
+    // than folded from raw checks on every poll — see 011-monitor-daily-rollup,
+    // which measured the raw version at ~90% of the dashboard's database time.
+    // sum/n pools latency over checks exactly as avg() over the raw rows did.
     const daily = await query(
         `SELECT m.kind,
-                to_char(date_trunc('day', c.checked_at), 'YYYY-MM-DD') AS day,
-                count(*)::int                                       AS checks,
-                count(*) FILTER (WHERE c.status = 'down')::int       AS down_checks,
-                count(*) FILTER (WHERE c.status = 'unknown')::int    AS unknown_checks,
-                count(*) FILTER (WHERE c.status = 'degraded')::int   AS degraded_checks,
-                round(avg(c.latency_ms))::int                        AS avg_latency_ms
-        FROM monitor_checks c
-        JOIN monitors m ON m.id = c.monitor_id
+                to_char(d.day, 'YYYY-MM-DD')                         AS day,
+                sum(d.checks)::int                                   AS checks,
+                sum(d.down_checks)::int                              AS down_checks,
+                sum(d.unknown_checks)::int                           AS unknown_checks,
+                sum(d.degraded_checks)::int                          AS degraded_checks,
+                CASE WHEN sum(d.latency_n) > 0
+                     THEN round(sum(d.latency_sum)::numeric / sum(d.latency_n))::int
+                END                                                  AS avg_latency_ms
+        FROM monitor_check_daily d
+        JOIN monitors m ON m.id = d.monitor_id
         WHERE ${scope.sql} ${kindFilter}
-        AND c.checked_at >= date_trunc('day', now()) - make_interval(days => ${PANEL_HISTORY_DAYS - 1})
+        AND d.day >= (now() AT TIME ZONE 'UTC')::date - ${PANEL_HISTORY_DAYS - 1}
         GROUP BY 1, 2`,
         params,
     );

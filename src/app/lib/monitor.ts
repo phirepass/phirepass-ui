@@ -175,20 +175,24 @@ async function summarize(session: Session, rows: MonitorRow[]): Promise<MonitorS
 
     // Counts come back from `pg` as strings (bigint), so every aggregate is cast
     // to int in SQL rather than parsed here.
+    // From the trigger-maintained rollup (011-monitor-daily-rollup): one row
+    // per monitor per day instead of re-folding thirty days of raw checks on
+    // every poll.
     const daily = await query(
-        `SELECT c.monitor_id,
-                to_char(date_trunc('day', c.checked_at), 'YYYY-MM-DD') AS day,
-                count(*)::int                                       AS checks,
-                count(*) FILTER (WHERE c.status = 'down')::int       AS down_checks,
-                count(*) FILTER (WHERE c.status = 'unknown')::int    AS unknown_checks,
-                count(*) FILTER (WHERE c.status = 'degraded')::int   AS degraded_checks,
-                round(avg(c.latency_ms))::int                        AS avg_latency_ms
-        FROM monitor_checks c
-        JOIN monitors m ON m.id = c.monitor_id
+        `SELECT d.monitor_id,
+                to_char(d.day, 'YYYY-MM-DD')                         AS day,
+                d.checks,
+                d.down_checks,
+                d.unknown_checks,
+                d.degraded_checks,
+                CASE WHEN d.latency_n > 0
+                     THEN round(d.latency_sum::numeric / d.latency_n)::int
+                END                                                  AS avg_latency_ms
+        FROM monitor_check_daily d
+        JOIN monitors m ON m.id = d.monitor_id
         WHERE ${scope.sql}
-        AND c.monitor_id = ANY($2::uuid[])
-        AND c.checked_at >= date_trunc('day', now()) - make_interval(days => ${HISTORY_DAYS - 1})
-        GROUP BY 1, 2`,
+        AND d.monitor_id = ANY($2::uuid[])
+        AND d.day >= (now() AT TIME ZONE 'UTC')::date - ${HISTORY_DAYS - 1}`,
         params,
     );
 
