@@ -9,6 +9,7 @@ import { shareScope } from './006-share-scope';
 import { authChallengeKey } from './008-auth-challenge-key';
 import { passkeys } from './009-passkeys';
 import { shareAccounts } from './010-share-accounts';
+import { monitorDailyRollup } from './011-monitor-daily-rollup';
 
 /**
  * Every migration, in the order they are applied.
@@ -34,6 +35,7 @@ export const MIGRATIONS: readonly Migration[] = [
     authChallengeKey,
     passkeys,
     shareAccounts,
+    monitorDailyRollup,
 ];
 
 export type { Migration };

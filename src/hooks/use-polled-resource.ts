@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 
+import { startVisibleInterval } from '@/lib/visible-interval';
+
 /**
  * A list that reloads itself on an interval.
  *
@@ -16,6 +18,9 @@ import { toast } from 'sonner';
  *   poll toasts and leaves the last good data in place — replacing a working
  *   view with an error banner because one refresh timed out is worse than being
  *   briefly stale.
+ * - **A hidden tab does not poll.** Repeats pause while the page is hidden and
+ *   resume (with one immediate refresh) when it is shown again — see
+ *   `startVisibleInterval`.
  * - **Late responses are discarded.** The disposed flag stops a slow request
  *   resolving after unmount, or after a newer one already landed.
  *
@@ -88,11 +93,11 @@ export function usePolledResource<T>(
         };
 
         void tick(true);
-        const timer = window.setInterval(() => { void tick(false); }, intervalMs);
+        const stopPolling = startVisibleInterval(() => { void tick(false); }, intervalMs);
 
         return () => {
             disposedRef.current = true;
-            window.clearInterval(timer);
+            stopPolling();
         };
     }, [load, intervalMs, messageFrom]);
 
