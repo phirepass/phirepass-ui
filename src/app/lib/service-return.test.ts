@@ -13,6 +13,19 @@ test('accepts a service on its own subdomain, path and query intact', () => {
     assert.equal(check(url), url);
 });
 
+test('accepts one HTTP service on its own short-id subdomain', () => {
+    const url = `https://ea6340a045.${DOMAIN}/grafana/d/abc?orgId=1`;
+    assert.equal(check(url), url);
+});
+
+test('refuses a short-id-like label of the wrong shape', () => {
+    for (const label of ['ea6340a04', 'ea6340a0451', 'ea6340a04g', 'myapp']) {
+        assert.equal(check(`https://${label}.${DOMAIN}/`), null, label);
+    }
+    // Exact host match still applies: our label on somebody else's domain is not ours.
+    assert.equal(check(`https://ea6340a045.${DOMAIN}.example.org/`), null);
+});
+
 test('accepts the path form of the proxy', () => {
     const url = `https://${DOMAIN}/api/web/http/${NODE}/app`;
     assert.equal(check(url), url);
