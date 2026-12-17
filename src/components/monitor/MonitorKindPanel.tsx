@@ -1,10 +1,10 @@
 'use client';
 
 import Link from 'next/link';
-import { ArrowRight, CalendarClock } from 'lucide-react';
+import { ArrowRight } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
+import { Figure, KindChip } from '@/components/theme/primitives';
 import { cn } from '@/lib/utils';
 import {
     MONITOR_KIND_HINTS,
@@ -14,9 +14,8 @@ import {
 } from '@/types/monitor';
 
 import { StatusBar } from './StatusBar';
-import { UptimeStrip } from './UptimeStrip';
+import { HistoryChart } from './HistoryChart';
 import {
-    KIND_ICONS,
     KIND_STYLES,
     STATUS_STYLES,
     formatRelativeTime,
@@ -82,30 +81,49 @@ export function MonitorKindPanel({ summary, onAdd }: MonitorKindPanelProps) {
         daily,
     } = summary;
 
-    const Icon = KIND_ICONS[kind];
     const styles = KIND_STYLES[kind];
     const lead = headline(counts);
+    const issues = counts.down + counts.degraded;
     const hasHistory = daily.some((day) => day.checks > 0);
+    const [uptimeValue, uptimeUnit] = uptime === null
+        ? ['—', undefined]
+        : formatUptime(uptime).endsWith('%')
+            ? [formatUptime(uptime).slice(0, -1), '%']
+            : [formatUptime(uptime), undefined];
 
     return (
-        <section className="gradient-card mac-squircle relative flex flex-col overflow-hidden rounded-xl border border-hairline">
-            {/* Everything else rides above it. */}
-            <div className="relative flex items-start gap-3 p-5 pb-4">
-                <span className={cn('shrink-0 rounded-xl border p-3', styles.chip)}>
-                    <Icon className="h-6 w-6" />
-                </span>
-                <div className="min-w-0 flex-1">
-                    <h2 className="truncate text-sm font-semibold text-foreground">
-                        {MONITOR_KIND_LABELS[kind]}
-                    </h2>
-                    <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-                        {MONITOR_KIND_HINTS[kind]}
-                    </p>
+        <section
+            className="pp-panel flex flex-col"
+            data-alert={counts.down > 0 ? 'down' : undefined}
+        >
+            <span
+                aria-hidden
+                className="pp-halo"
+                style={{
+                    ['--halo' as string]: counts.down > 0 ? 'hsl(var(--destructive))' : issues > 0 ? 'hsl(var(--warning))' : 'hsl(var(--accent))',
+                    opacity: counts.down > 0 ? 0.3 : 0.18,
+                }}
+            />
+            <div className="px-5 pt-5">
+                <div className="flex items-center justify-between gap-3">
+                    <KindChip className={styles.text}>{KIND_TAG[kind]}</KindChip>
+                    {total > 0 ? (
+                        <span className={cn('flex items-center gap-1.5 text-[12px] font-medium', lead.tone)}>
+                            <span className={cn('h-1.5 w-1.5 rounded-full', lead.dot)} />
+                            {lead.label}
+                        </span>
+                    ) : null}
                 </div>
+                <h2 className="mt-3 text-[17px] font-semibold tracking-[-0.02em] text-foreground">
+                    {MONITOR_KIND_LABELS[kind]}
+                </h2>
+                <p className="mt-1 line-clamp-2 min-h-[38px] text-[12.5px] leading-[1.5] text-muted-foreground">
+                    {MONITOR_KIND_HINTS[kind]}
+                </p>
             </div>
 
             {total === 0 ? (
-                <div className="relative flex flex-1 flex-col justify-end px-5 pb-5">
+                <div className="flex flex-1 flex-col justify-end px-5 pb-5 pt-6">
                     <p className="mb-4 text-xs text-muted-foreground">
                         Nothing here yet. Add one and the scheduler starts checking it right away.
                     </p>
@@ -115,89 +133,65 @@ export function MonitorKindPanel({ summary, onAdd }: MonitorKindPanelProps) {
                 </div>
             ) : (
                 <>
-                    {/* ── the two figures ──────────────────────────────
-                        The count is the group's identity, the uptime is its
-                        health. Proportional figures, not tabular: these are
-                        standalone values, not a column of digits to align. */}
-                    <div className="relative flex items-end justify-between gap-4 px-5">
-                        <div className="min-w-0">
-                            <div className="text-[44px] font-semibold leading-none tracking-tight text-foreground">
-                                {total}
-                            </div>
-                            <div className="mt-1.5 text-xs text-muted-foreground">
-                                {total === 1 ? 'monitor' : 'monitors'}
-                            </div>
+                    {/* The count is the group's identity, the issues its urgency,
+                        the uptime its health. */}
+                    <div className="mt-5 grid grid-cols-3 gap-4 px-5">
+                        <div>
+                            <Figure value={total} className="text-[30px] leading-8 text-foreground" />
+                            <div className="mt-1 text-[12px] text-muted-foreground">monitors</div>
                         </div>
-
-                        <div className="min-w-0 text-right">
-                            {uptime !== null ? (
-                                <Tooltip>
-                                    <TooltipTrigger asChild>
-                                        <div className="cursor-default">
-                                            <div className="text-2xl font-semibold leading-none text-foreground">
-                                                {formatUptime(uptime)}
-                                            </div>
-                                            <div className="mt-1.5 text-xs text-muted-foreground">
-                                                uptime · 24h
-                                            </div>
-                                        </div>
-                                    </TooltipTrigger>
-                                    <TooltipContent>
-                                        Across every check this group recorded in the last 24 hours.
-                                        Checks that reached no verdict are excluded rather than
-                                        counted as uptime.
-                                    </TooltipContent>
-                                </Tooltip>
-                            ) : (
-                                <div className="text-xs text-muted-foreground">no checks yet</div>
-                            )}
+                        <div>
+                            <Figure
+                                value={issues}
+                                className={cn('text-[30px] leading-8', counts.down > 0 ? 'text-destructive' : issues > 0 ? 'text-warning' : 'text-muted-foreground/60')}
+                            />
+                            <div className="mt-1 text-[12px] text-muted-foreground">issues</div>
+                        </div>
+                        <div className="text-right">
+                            <Figure
+                                value={uptimeValue}
+                                unit={uptimeUnit}
+                                className={cn('justify-end text-[30px] leading-8', uptime === null ? 'text-muted-foreground' : uptime >= 99.9 ? 'text-foreground' : uptime >= 99 ? 'text-warning' : 'text-destructive')}
+                            />
+                            <div className="mt-1 text-[12px] text-muted-foreground">uptime · 24h</div>
                         </div>
                     </div>
 
-                    {/* ── part-to-whole ────────────────────────────────── */}
-                    <div className="relative mt-4 px-5">
-                        <div className="mb-2 flex items-center justify-between gap-3">
-                            <span className="text-[10px] font-medium text-muted-foreground">
-                                Status
-                            </span>
-                            <span className={cn('flex items-center gap-1.5 text-xs font-medium', lead.tone)}>
-                                <span className={cn('h-1.5 w-1.5 rounded-full', lead.dot)} />
-                                {lead.label}
-                            </span>
-                        </div>
+                    {/* Part-to-whole. */}
+                    <div className="mt-5 px-5">
                         <StatusBar counts={counts} total={total} />
                     </div>
 
-                    {/* ── change over time ─────────────────────────────── */}
-                    <div className="relative mt-5 px-5">
-                        <div className="mb-2 flex items-center justify-between gap-3">
-                            <span className="text-[10px] font-medium text-muted-foreground">
-                                Last 14 days
-                            </span>
-                            {!hasHistory ? (
-                                <span className="text-[11px] text-muted-foreground">no history yet</span>
-                            ) : null}
+                    {/* Change over time. */}
+                    <div className="mt-5 px-5">
+                        <div className="mb-2 text-[12px] text-muted-foreground">
+                            Last 14 days{!hasHistory ? ' · no history yet' : ''}
                         </div>
-                        <UptimeStrip daily={daily} barHeight="h-11" />
+                        <HistoryChart
+                            daily={daily}
+                            tone={counts.down > 0 ? 'bad' : issues > 0 ? 'warn' : 'ok'}
+                            height={64}
+                            startLabel="14 days ago"
+                            className="[&>div:first-child]:mx-[-20px]"
+                        />
                     </div>
 
-                    {/* ── the one line worth acting on ─────────────────── */}
-                    <div className="relative mt-4 flex-1 space-y-1.5 px-5 text-xs">
+                    {/* The one line worth acting on. */}
+                    <div className="mt-4 flex-1 space-y-1 px-5 text-[12.5px] leading-5">
                         {worst ? (
                             <p className="truncate">
                                 <span className={cn('font-medium', STATUS_STYLES[worst.status].text)}>
-                                    {STATUS_STYLES[worst.status].label}:
+                                    {STATUS_STYLES[worst.status].label}
                                 </span>{' '}
                                 <span className="text-foreground">{worst.name}</span>
                                 <span className="text-muted-foreground">
-                                    {' '}— checked {formatRelativeTime(worst.last_checked_at)}
+                                    {' '}· checked {formatRelativeTime(worst.last_checked_at)}
                                 </span>
                             </p>
                         ) : null}
 
                         {nextExpiry ? (
                             <p className="flex items-center gap-1.5 truncate text-muted-foreground">
-                                <CalendarClock className="h-3.5 w-3.5 shrink-0" />
                                 <span className="truncate text-foreground">{nextExpiry.name}</span>
                                 <span
                                     className={cn(
@@ -205,22 +199,27 @@ export function MonitorKindPanel({ summary, onAdd }: MonitorKindPanelProps) {
                                         nextExpiry.days <= 7 ? 'text-destructive' : 'text-muted-foreground',
                                     )}
                                 >
-                                    {nextExpiry.days < 0 ? 'expired' : `expires in ${nextExpiry.days}d`}
+                                    · {nextExpiry.days < 0 ? 'expired' : `expires in ${nextExpiry.days}d`}
                                 </span>
                             </p>
                         ) : null}
                     </div>
 
-                    <div className="relative mt-5 border-t border-hairline p-3">
-                        <Button asChild size="sm" variant="ghost" className="w-full justify-between">
-                            <Link href={`/dashboard/monitors/${kind}`}>
-                                View all {total}
-                                <ArrowRight className="h-3.5 w-3.5" />
-                            </Link>
-                        </Button>
-                    </div>
+                    <Link
+                        href={`/dashboard/monitors/${kind}`}
+                        className="group/link mt-4 flex items-center justify-between border-t border-hairline px-5 py-3.5 text-[13px] font-medium text-foreground transition-colors hover:bg-foreground/[0.03] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+                    >
+                        View all {total}
+                        <ArrowRight className="h-3.5 w-3.5 text-muted-foreground transition-transform group-hover/link:translate-x-0.5 group-hover/link:text-foreground" />
+                    </Link>
                 </>
             )}
         </section>
     );
 }
+
+const KIND_TAG: Record<MonitorKindSummary['kind'], string> = {
+    http: 'HTTP',
+    ssl: 'TLS',
+    domain: 'Domain',
+};

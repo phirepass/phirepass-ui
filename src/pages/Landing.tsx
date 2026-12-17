@@ -56,14 +56,45 @@ const GROUP_CELL = "bg-card p-6 sm:p-8";
 /** One restrained icon treatment for the whole page — the brand colour only. */
 const ICON_CHIP = "w-10 h-10 rounded-xl bg-accent/12 flex items-center justify-center mb-5";
 
+/*
+ * The dashboard slides are captured from the sample fleet (demo data), never
+ * from a real account — the old fleet shot carried two real public addresses.
+ * The terminal and file-browser slides are from a stock Raspberry Pi, because
+ * a live session needs a real agent; they are the only ones not regenerable
+ * from the demo.
+ */
 const productShots = [
     {
-        src: "/listing.png",
-        alt: "Phirepass dashboard showing a fleet of connected nodes with live CPU, memory, and uptime stats",
+        src: "/screens/nodes.webp",
+        alt: "Phirepass dashboard showing a fleet of nodes with CPU, memory and disk gauges, a ten-minute CPU trend, and one-click SSH, SFTP and HTTP access",
         title: "Your whole fleet, one dashboard",
-        description: "Every node's CPU, memory, uptime, and connection status at a glance.",
-        width: 2722,
-        height: 2067,
+        description: "Every machine's health at a glance — and a terminal, files or a web app one click away.",
+        width: 2880,
+        height: 2160,
+    },
+    {
+        src: "/screens/monitors.webp",
+        alt: "Uptime overview grouping HTTP, TLS certificate and domain expiry monitors, each with 14 days of history",
+        title: "Uptime monitoring, built in",
+        description: "HTTP checks, certificate and domain expiry, with 30 days of history behind every number.",
+        width: 2880,
+        height: 2160,
+    },
+    {
+        src: "/screens/http.webp",
+        alt: "HTTP monitors with latency charts and daily status bars, one down and one slow, checked from the user's own agents",
+        title: "Checked from inside your network",
+        description: "Monitors run from your own agents, so private services get watched too.",
+        width: 2880,
+        height: 2160,
+    },
+    {
+        src: "/screens/notifications.webp",
+        alt: "Notification settings with web push devices, webhooks, and per-event alert toggles",
+        title: "Alerts that reach you",
+        description: "Web push to every device and webhooks to your tools — you choose which events interrupt.",
+        width: 2880,
+        height: 2160,
     },
     {
         src: "/terminal.png",
@@ -501,7 +532,7 @@ const Landing = () => {
                                 See it <span className="text-accent">in action</span>
                             </h2>
                             <p className="text-muted-foreground text-lg max-w-2xl mx-auto">
-                                One dashboard for every node, with a terminal, a file browser and a remote desktop one click away.
+                                Every node, monitor and alert in one dashboard — with a terminal, a file browser and a remote desktop one click away.
                             </p>
                         </div>
 

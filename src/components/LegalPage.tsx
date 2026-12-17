@@ -44,7 +44,7 @@ export function LegalPage({
             </header>
 
             <main className="max-w-3xl mx-auto px-6 py-16">
-                <h1 className="text-4xl font-bold tracking-tight mb-3">{title}</h1>
+                <h1 className="pp-title mb-3 text-[40px] md:text-[48px]">{title}</h1>
                 <p className="text-sm text-muted-foreground mb-8">Last updated: {updated}</p>
                 <p className="text-lg text-muted-foreground leading-relaxed mb-12">{intro}</p>
 

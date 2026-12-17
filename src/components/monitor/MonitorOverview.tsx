@@ -1,6 +1,6 @@
 'use client';
 
-import { Activity, AlertTriangle, CheckCircle2, Plus, XCircle } from 'lucide-react';
+import { Activity, Plus } from 'lucide-react';
 
 import { EmptyState } from '@/components/EmptyState';
 import { PageHeader } from '@/components/PageHeader';
@@ -34,7 +34,7 @@ export default function MonitorOverview() {
     const addButton = (
         <Button size="sm" className="gap-2 w-fit" onClick={actions.openCreate}>
             <Plus className="h-4 w-4" />
-            Add Monitor
+            Add monitor
         </Button>
     );
 
@@ -48,10 +48,10 @@ export default function MonitorOverview() {
 
             <StatTiles
                 tiles={[
-                    { label: 'Total monitors', value: total, icon: Activity, tone: 'primary' },
-                    { label: 'Up', value: counts?.up ?? 0, icon: CheckCircle2, tone: 'success' },
-                    { label: 'Down', value: counts?.down ?? 0, icon: XCircle, tone: 'danger' },
-                    { label: 'Degraded', value: counts?.degraded ?? 0, icon: AlertTriangle, tone: 'warning' },
+                    { label: 'Monitors', value: total },
+                    { label: 'Up', value: counts?.up ?? 0, tone: 'success', of: total },
+                    { label: 'Down', value: counts?.down ?? 0, tone: 'danger', of: total },
+                    { label: 'Degraded', value: counts?.degraded ?? 0, tone: 'warning', of: total },
                 ]}
             />
 

@@ -115,7 +115,7 @@ export function MfaChallenge() {
     if (expired) {
         return (
             <Shell>
-                <h1 className="text-[28px] font-semibold tracking-[-0.022em] text-foreground">
+                <h1 className="pp-title text-[30px] text-foreground">
                     This sign-in expired
                 </h1>
                 <p className="mt-2 text-[15px] leading-relaxed text-muted-foreground">
@@ -131,7 +131,7 @@ export function MfaChallenge() {
 
     return (
         <Shell>
-            <h1 className="text-[28px] font-semibold tracking-[-0.022em] text-foreground">
+            <h1 className="pp-title text-[30px] text-foreground">
                 Two-step verification
             </h1>
             <p className="mt-2 text-[15px] leading-relaxed text-muted-foreground">

@@ -25,8 +25,10 @@ export const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? "https://www.phirepa
  * image.
  */
 export const OG_IMAGE = {
-    url: "/listing.png",
-    width: 2722,
-    height: 2067,
-    alt: "The Phirepass dashboard listing connected nodes with live CPU, memory and uptime",
+    // 1200×630, the size link previews are drawn at; cropped from the sample
+    // fleet's Nodes screen (public/screens/nodes.webp).
+    url: "/og-dashboard.jpg",
+    width: 1200,
+    height: 630,
+    alt: "The Phirepass dashboard: a fleet of nodes with CPU, memory and disk gauges and one-click SSH, SFTP and HTTP access",
 } as const;

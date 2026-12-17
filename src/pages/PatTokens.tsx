@@ -2,11 +2,9 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-    AlertTriangle,
     CheckCircle2,
     KeyRound,
     Plus,
-    ShieldOff,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { usePolledResource } from '@/hooks/use-polled-resource';
@@ -263,19 +261,19 @@ const PatTokens = () => {
 
             <StatTiles
                 tiles={[
-                    { label: 'Total Tokens', value: tokens.length, icon: KeyRound, tone: 'accent' },
-                    { label: 'Active', value: activeTokens.length, icon: CheckCircle2, tone: 'success' },
+                    { label: 'Tokens', value: tokens.length },
+                    { label: 'Active', value: activeTokens.length, tone: 'success', of: tokens.length },
                     {
-                        label: 'Expiring Soon',
+                        label: 'Expiring soon',
                         value: expiringTokens.length,
-                        icon: AlertTriangle,
+                        of: tokens.length,
                         tone: 'warning',
                         hint: `within ${TOKEN_EXPIRY_WARNING_DAYS} days`,
                     },
                     {
                         label: 'Inactive',
                         value: expiredTokens.length + revokedTokens.length,
-                        icon: ShieldOff,
+                        of: tokens.length,
                         tone: 'danger',
                         hint: `${expiredTokens.length} expired · ${revokedTokens.length} revoked`,
                     },

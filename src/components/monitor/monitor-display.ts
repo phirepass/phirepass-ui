@@ -1,6 +1,6 @@
 import { Globe, Lock, Tag, type LucideIcon } from 'lucide-react';
 
-import type { MonitorKind, MonitorStatus, MonitorSummary } from '@/types/monitor';
+import type { DailyBucket, MonitorKind, MonitorStatus, MonitorSummary } from '@/types/monitor';
 
 /**
  * One icon per probe kind, so a card announces what it watches before you read
@@ -108,4 +108,26 @@ export function formatDate(iso: string | null | undefined): string {
     const date = new Date(iso);
     if (Number.isNaN(date.getTime())) return 'unknown';
     return date.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
+}
+
+/**
+ * What a day amounted to, worst outcome first. Shared by every history graphic
+ * (this strip, the card chart, the detail dialog) so they can never disagree.
+ *
+ * `degraded` counts as an outcome: a slow success does not move `uptime_pct`,
+ * so without its own branch a day spent entirely degraded would compute to 100%
+ * and draw as healthy — hiding the exact trend the state exists to show.
+ */
+export type DayTone = 'empty' | 'unknown' | 'down' | 'warn' | 'partial' | 'up';
+
+export function dayTone(day: DailyBucket): DayTone {
+    const hasUnknown = day.unknown_checks > 0;
+    // `checks` includes unknowns, so a verdict needs the difference.
+    const hasVerdict = day.checks - day.unknown_checks > 0;
+    if (!hasVerdict) return hasUnknown ? 'unknown' : 'empty';
+    if (day.down_checks > 0) {
+        return day.uptime_pct !== null && day.uptime_pct >= 99 ? 'warn' : 'down';
+    }
+    if (day.degraded_checks > 0) return 'warn';
+    return hasUnknown ? 'partial' : 'up';
 }

@@ -115,6 +115,7 @@ export default function SettingsPage() {
                 }
             />
 
+
             <section
                 className={cn(
                     'gradient-card mac-squircle relative overflow-hidden rounded-2xl border',
@@ -211,7 +212,7 @@ export default function SettingsPage() {
 
             <TwoFactorSection />
 
-            <section className="rounded-2xl border border-hairline p-6">
+            <section className="gradient-card rounded-2xl border border-hairline p-6">
                 <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
                     <div className="min-w-0">
                         <h2 className="flex items-center gap-2 text-[15px] font-semibold text-foreground">

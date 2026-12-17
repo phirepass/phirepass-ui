@@ -190,7 +190,7 @@ const Tunnels = () => {
             {/* Page Header */}
             <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
                 <div>
-                    <h1 className="text-2xl font-bold text-foreground">Tunnels</h1>
+                    <h1 className="pp-title text-[34px] text-foreground md:text-[40px]">Tunnels</h1>
                     <p className="text-muted-foreground">Expose your local services to the internet</p>
                 </div>
 
@@ -221,28 +221,28 @@ const Tunnels = () => {
                 <TabsContent value="http" className="space-y-6">
                     {/* Stats Overview */}
                     <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-                        <div className="p-4 bg-card border border-hairline rounded-lg">
+                        <div className="p-4 gradient-card border border-hairline rounded-xl">
                             <div className="flex items-center gap-2 text-muted-foreground text-sm">
                                 <Globe className="h-4 w-4" />
                                 Active Tunnels
                             </div>
                             <p className="text-2xl font-bold text-foreground mt-1">{activeHttpTunnels}</p>
                         </div>
-                        <div className="p-4 bg-card border border-hairline rounded-lg">
+                        <div className="p-4 gradient-card border border-hairline rounded-xl">
                             <div className="flex items-center gap-2 text-muted-foreground text-sm">
                                 <Terminal className="h-4 w-4" />
                                 Total Requests
                             </div>
                             <p className="text-2xl font-bold text-foreground mt-1">{totalHttpRequests.toLocaleString()}</p>
                         </div>
-                        <div className="p-4 bg-card border border-hairline rounded-lg">
+                        <div className="p-4 gradient-card border border-hairline rounded-xl">
                             <div className="flex items-center gap-2 text-muted-foreground text-sm">
                                 <ArrowDownToLine className="h-4 w-4" />
                                 Data In
                             </div>
                             <p className="text-2xl font-bold text-foreground mt-1">{formatBytes(totalHttpBytesIn)}</p>
                         </div>
-                        <div className="p-4 bg-card border border-hairline rounded-lg">
+                        <div className="p-4 gradient-card border border-hairline rounded-xl">
                             <div className="flex items-center gap-2 text-muted-foreground text-sm">
                                 <ArrowUpFromLine className="h-4 w-4" />
                                 Data Out
@@ -295,28 +295,28 @@ const Tunnels = () => {
                 <TabsContent value="tcp" className="space-y-6">
                     {/* Stats Overview */}
                     <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-                        <div className="p-4 bg-card border border-hairline rounded-lg">
+                        <div className="p-4 gradient-card border border-hairline rounded-xl">
                             <div className="flex items-center gap-2 text-muted-foreground text-sm">
                                 <Database className="h-4 w-4" />
                                 Active Tunnels
                             </div>
                             <p className="text-2xl font-bold text-foreground mt-1">{activeTcpTunnels}</p>
                         </div>
-                        <div className="p-4 bg-card border border-hairline rounded-lg">
+                        <div className="p-4 gradient-card border border-hairline rounded-xl">
                             <div className="flex items-center gap-2 text-muted-foreground text-sm">
                                 <Users className="h-4 w-4" />
                                 Active Connections
                             </div>
                             <p className="text-2xl font-bold text-foreground mt-1">{totalConnections}</p>
                         </div>
-                        <div className="p-4 bg-card border border-hairline rounded-lg">
+                        <div className="p-4 gradient-card border border-hairline rounded-xl">
                             <div className="flex items-center gap-2 text-muted-foreground text-sm">
                                 <ArrowDownToLine className="h-4 w-4" />
                                 Data In
                             </div>
                             <p className="text-2xl font-bold text-foreground mt-1">{formatBytes(totalTcpBytesIn)}</p>
                         </div>
-                        <div className="p-4 bg-card border border-hairline rounded-lg">
+                        <div className="p-4 gradient-card border border-hairline rounded-xl">
                             <div className="flex items-center gap-2 text-muted-foreground text-sm">
                                 <ArrowUpFromLine className="h-4 w-4" />
                                 Data Out
@@ -369,28 +369,28 @@ const Tunnels = () => {
                 <TabsContent value="ssh" className="space-y-6">
                     {/* Stats Overview */}
                     <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-                        <div className="p-4 bg-card border border-hairline rounded-lg">
+                        <div className="p-4 gradient-card border border-hairline rounded-xl">
                             <div className="flex items-center gap-2 text-muted-foreground text-sm">
                                 <Terminal className="h-4 w-4" />
                                 Active Tunnels
                             </div>
                             <p className="text-2xl font-bold text-foreground mt-1">{activeSshTunnels}</p>
                         </div>
-                        <div className="p-4 bg-card border border-hairline rounded-lg">
+                        <div className="p-4 gradient-card border border-hairline rounded-xl">
                             <div className="flex items-center gap-2 text-muted-foreground text-sm">
                                 <Users className="h-4 w-4" />
                                 Active Sessions
                             </div>
                             <p className="text-2xl font-bold text-foreground mt-1">{totalSessions}</p>
                         </div>
-                        <div className="p-4 bg-card border border-hairline rounded-lg">
+                        <div className="p-4 gradient-card border border-hairline rounded-xl">
                             <div className="flex items-center gap-2 text-muted-foreground text-sm">
                                 <ArrowDownToLine className="h-4 w-4" />
                                 Data In
                             </div>
                             <p className="text-2xl font-bold text-foreground mt-1">{formatBytes(totalSshBytesIn)}</p>
                         </div>
-                        <div className="p-4 bg-card border border-hairline rounded-lg">
+                        <div className="p-4 gradient-card border border-hairline rounded-xl">
                             <div className="flex items-center gap-2 text-muted-foreground text-sm">
                                 <ArrowUpFromLine className="h-4 w-4" />
                                 Data Out

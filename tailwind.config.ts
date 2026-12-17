@@ -21,8 +21,8 @@ export default {
         },
         extend: {
             fontFamily: {
-                sans: ["var(--font-plex-sans)", "IBM Plex Sans", "system-ui", "sans-serif"],
-                mono: ["var(--font-plex-mono)", "IBM Plex Mono", "monospace"],
+                sans: ["var(--font-geist)", "system-ui", "sans-serif"],
+                mono: ["var(--font-geist-mono)", "ui-monospace", "monospace"],
             },
             colors: {
                 border: "hsl(var(--border))",

@@ -80,28 +80,28 @@ const Webhooks = () => {
         {/* Page Header */}
         <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
         <div>
-            <h1 className="text-2xl font-bold text-foreground">Webhook Inspector</h1>
+            <h1 className="pp-title text-[34px] text-foreground md:text-[40px]">Webhook Inspector</h1>
             <p className="text-muted-foreground">Inspect and replay incoming webhook requests</p>
         </div>
         </div>
 
         {/* Stats Overview */}
         <div className="grid grid-cols-3 gap-4">
-        <div className="p-4 bg-card border border-hairline rounded-lg">
+        <div className="p-4 gradient-card border border-hairline rounded-xl">
             <div className="flex items-center gap-2 text-muted-foreground text-sm">
             <Webhook className="h-4 w-4" />
             Total Requests
             </div>
             <p className="text-2xl font-bold text-foreground mt-1">{requests.length}</p>
         </div>
-        <div className="p-4 bg-card border border-hairline rounded-lg">
+        <div className="p-4 gradient-card border border-hairline rounded-xl">
             <div className="flex items-center gap-2 text-muted-foreground text-sm">
             <CheckCircle2 className="h-4 w-4 text-green-500" />
             Successful
             </div>
             <p className="text-2xl font-bold text-green-500 mt-1">{successCount}</p>
         </div>
-        <div className="p-4 bg-card border border-hairline rounded-lg">
+        <div className="p-4 gradient-card border border-hairline rounded-xl">
             <div className="flex items-center gap-2 text-muted-foreground text-sm">
             <XCircle className="h-4 w-4 text-red-500" />
             Errors

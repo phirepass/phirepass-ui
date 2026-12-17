@@ -30,8 +30,9 @@ const buttonVariants = cva(
             variant: {
                 // Cobalt: the one interactive hue. Never green — green is
                 // reserved for "online".
+                // The call to action (`--cta`): a lit white button.
                 default:
-                    "bg-accent text-accent-foreground hover:bg-[image:var(--fill-sheen-hover)] active:bg-[image:var(--fill-sheen-pressed)]",
+                    "bg-cta text-cta-foreground shadow-[var(--cta-shadow)] hover:bg-[image:var(--fill-sheen-hover)] active:bg-[image:var(--fill-sheen-pressed)]",
                 destructive:
                     "bg-destructive text-destructive-foreground hover:bg-[image:var(--fill-sheen-hover)] active:bg-[image:var(--fill-sheen-pressed)]",
                 accent:

@@ -1,25 +1,23 @@
 import type { Metadata, Viewport } from "next";
 import { ReactNode } from "react";
 import Script from "next/script";
-import { IBM_Plex_Mono, IBM_Plex_Sans } from "next/font/google";
+import { Geist, Geist_Mono } from "next/font/google";
 import ClientProviders from "./providers";
 import { ServiceWorkerRegistration } from "@/components/ServiceWorkerRegistration";
 import { OG_IMAGE, SITE_URL } from "@/lib/site";
 import "@/index.css";
 
-// Plex is not a variable font on Google Fonts, so the weights are listed: the
-// console uses regular text, medium labels and semibold titles, nothing else.
-const plexSans = IBM_Plex_Sans({
+// Geist for text, Geist Mono for figures and identifiers; mapped to
+// `--font-sans` and `--font-mono` in src/index.css.
+const geist = Geist({
     subsets: ["latin"],
-    weight: ["400", "500", "600"],
-    variable: "--font-plex-sans",
+    variable: "--font-geist",
     display: "swap",
 });
 
-const plexMono = IBM_Plex_Mono({
+const geistMono = Geist_Mono({
     subsets: ["latin"],
-    weight: ["400", "500"],
-    variable: "--font-plex-mono",
+    variable: "--font-geist-mono",
     display: "swap",
 });
 
@@ -71,7 +69,7 @@ export const metadata: Metadata = {
         card: "summary_large_image",
         title: TITLE,
         description: DESCRIPTION,
-        images: ["/listing.png"],
+        images: [OG_IMAGE.url],
     },
 };
 
@@ -81,7 +79,7 @@ export default function RootLayout({
     children: ReactNode;
 }) {
     return (
-        <html lang="en" className={`${plexSans.variable} ${plexMono.variable}`}>
+        <html lang="en" className={`${geist.variable} ${geistMono.variable}`}>
             <head>
                 <Script id="gtm" strategy="afterInteractive">
                     {`(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':
