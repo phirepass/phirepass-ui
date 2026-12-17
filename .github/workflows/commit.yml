@@ -59,10 +59,17 @@ jobs:
               run: bun run build
 
     # The production image as release.yml builds it, amd64 only, never pushed.
+    #
+    # Runs beside Checks rather than after them: it only proves the Dockerfile
+    # still builds, so waiting on lint and tests just lengthens the run.
+    #
+    # No `type=gha` layer cache. Exporting it (`mode=max` uploads every
+    # intermediate stage, node_modules included) took ~3 minutes against a
+    # ~50 second build, to save a few seconds on the next run. The release
+    # build on the self-hosted runner keeps its own BuildKit state instead.
     Image:
         if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name != github.repository
         runs-on: ubuntu-latest
-        needs: Checks
         steps:
             - uses: actions/checkout@v7
             - uses: docker/setup-buildx-action@v4
@@ -72,5 +79,3 @@ jobs:
                   context: .
                   platforms: linux/amd64
                   push: false
-                  cache-from: type=gha
-                  cache-to: type=gha,mode=max
