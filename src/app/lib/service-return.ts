@@ -29,6 +29,8 @@ const DEFAULT_PROXY_DOMAIN = 'http.proxy.phirepass.com';
 
 const UUID = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
 const NODE_LABEL = new RegExp(`^${UUID}$`, 'i');
+/** One HTTP service, by its short id — see `src/lib/http-service-url.ts`. */
+const SERVICE_LABEL = /^[0-9a-f]{10}$/i;
 const NODE_PATH = new RegExp(`^/api/web/http/${UUID}(/|$)`, 'i');
 
 /** The domain proxied services hang off. */
@@ -39,7 +41,8 @@ export function proxyDomain(): string {
 /**
  * `raw` as a normalised URL if it addresses a proxied service, otherwise `null`.
  *
- * Both of the relay's forms are accepted: `{node}.{domain}/...` and
+ * The relay's three forms are accepted: `{service}.{domain}/...` (one HTTP
+ * service by its ten-hex short id), the legacy `{node}.{domain}/...`, and
  * `{domain}/api/web/http/{node}/...`. The host is compared exactly rather than
  * by suffix, so `{node}.http.proxy.phirepass.com.example.org` is not one of ours.
  */
@@ -63,7 +66,7 @@ export function safeServiceUrl(
     if (production && url.port) return null;
 
     const [label, ...rest] = url.hostname.split('.');
-    const isNodeHost = NODE_LABEL.test(label) && rest.join('.') === domain;
+    const isNodeHost = (NODE_LABEL.test(label) || SERVICE_LABEL.test(label)) && rest.join('.') === domain;
     const isNodePath = url.hostname === domain && NODE_PATH.test(url.pathname);
 
     return isNodeHost || isNodePath ? url.href : null;

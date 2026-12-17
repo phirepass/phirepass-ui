@@ -36,6 +36,7 @@ import {
     Trash2,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { httpServiceUrl, shortServiceId } from '@/lib/http-service-url';
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import {
     DropdownMenu,
@@ -327,11 +328,6 @@ export function NodeCard({
         setServiceInstancePicker(null);
         action();
     };
-
-    // Only one HTTP proxy is allowed per node; SSH/SFTP have no such limit.
-    const httpLimitReached = serviceInstancePicker?.kind === 'HTTP'
-        && !serviceInstancePicker.loading
-        && (serviceInstancePicker.instances.length >= 1 || serviceInstancePicker.error !== null);
 
     const serviceInstanceLabel = (kind: 'SSH' | 'SFTP' | 'HTTP' | 'RDP') => (
         kind === 'SSH' ? 'SSH session' : kind === 'SFTP' ? 'SFTP session' : kind === 'RDP' ? 'RDP screen' : 'HTTP service'
@@ -655,13 +651,20 @@ export function NodeCard({
                                         if (kind === 'SSH') onCreateTunnel(node, instance.id, instance.name);
                                         else if (kind === 'SFTP') onOpenFiles(node, instance.id, instance.name);
                                         else if (kind === 'RDP') onOpenScreen(node, instance.id, instance.name);
-                                        else window.open(`https://${node.id}.http.proxy.phirepass.com`, '_blank');
+                                        else window.open(httpServiceUrl(instance.id), '_blank', 'noopener');
                                     })}
                                 >
-                                    <span className="flex items-center gap-2">
-                                        <InstanceIcon className="w-4 h-4" />
-                                        {displayName}
+                                    <span className="flex min-w-0 items-center gap-2">
+                                        <InstanceIcon className="w-4 h-4 shrink-0" />
+                                        <span className="truncate">{displayName}</span>
                                     </span>
+                                    {/* Each HTTP service has its own address; showing it is
+                                        what tells two of them apart at a glance. */}
+                                    {serviceInstancePicker.kind === 'HTTP' ? (
+                                        <span className="ml-3 truncate font-mono text-[11px] text-muted-foreground">
+                                            {shortServiceId(instance.id)}
+                                        </span>
+                                    ) : null}
                                 </Button>
                                 {/* Editing a service reads its credentials back, which is
                                     exactly what the settings path stays owner-gated for while
@@ -701,16 +704,10 @@ export function NodeCard({
                                     variant="outline"
                                     className="w-full gap-2"
                                     onClick={() => selectServiceInstance(() => triggerEnableService(serviceInstancePicker!.kind))}
-                                    disabled={httpLimitReached}
                                 >
                                     <Plus className="w-4 h-4" />
                                     Add {serviceInstancePicker ? serviceInstanceLabel(serviceInstancePicker.kind) : ''}
                                 </Button>
-                                {httpLimitReached ? (
-                                    <p className="text-xs text-muted-foreground text-center">
-                                        Only one HTTP service is allowed per node.
-                                    </p>
-                                ) : null}
                             </>
                         ) : (
                             // Said once, plainly, rather than left for somebody to infer from
