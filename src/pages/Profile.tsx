@@ -48,7 +48,7 @@ export default function Profile() {
             <ArrowLeft className="w-5 h-5" />
         </Button>
         <div>
-            <h1 className="text-2xl font-bold text-foreground">Profile</h1>
+            <h1 className="pp-title text-[34px] text-foreground md:text-[40px]">Profile</h1>
             <p className="text-muted-foreground text-sm">Manage your personal information</p>
         </div>
         </div>

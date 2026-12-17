@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { Activity, ArrowLeft, Plus } from 'lucide-react';
 
 import { AlertStrip } from '@/components/AlertStrip';
+import { KindChip } from '@/components/theme/primitives';
 import { EmptyState } from '@/components/EmptyState';
 import { PageHeader } from '@/components/PageHeader';
 import { Pager } from '@/components/Pager';
@@ -20,7 +21,7 @@ import {
 
 import { MonitorCard } from './MonitorCard';
 import { MonitorDialogs } from './MonitorDialogs';
-import { KIND_ICONS, KIND_STYLES } from './monitor-display';
+import { KIND_STYLES } from './monitor-display';
 import { useMonitorActions } from './use-monitor-actions';
 import { useMonitorList, useMonitorOverview } from './use-monitor-data';
 
@@ -104,14 +105,13 @@ export default function MonitorKindPage({ kind }: MonitorKindPageProps) {
         setPage(pageCount);
     }
 
-    const Icon = KIND_ICONS[kind];
     const counts = summary.counts;
     const filtered = filter !== 'all' || search.length > 0;
 
     const addButton = (
         <Button size="sm" className="gap-2 w-fit" onClick={actions.openCreate}>
             <Plus className="h-4 w-4" />
-            Add Monitor
+            Add monitor
         </Button>
     );
 
@@ -121,9 +121,7 @@ export default function MonitorKindPage({ kind }: MonitorKindPageProps) {
                 title={MONITOR_KIND_LABELS[kind]}
                 description={MONITOR_KIND_HINTS[kind]}
                 badge={
-                    <span className={cn('rounded-lg border p-1.5', KIND_STYLES[kind].chip)}>
-                        <Icon className="h-4 w-4" />
-                    </span>
+                    <KindChip className={cn('mt-2', KIND_STYLES[kind].text)}>{kind === 'ssl' ? 'TLS' : kind}</KindChip>
                 }
                 actions={
                     <>

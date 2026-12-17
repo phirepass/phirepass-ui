@@ -73,7 +73,7 @@ export function StatusBar({ counts, total, className }: StatusBarProps) {
                 the track underneath keeps the bar's shape when segments are
                 narrow. */}
             <div
-                className="flex h-3 w-full gap-[2px] overflow-hidden rounded-full bg-secondary"
+                className="flex h-2 w-full gap-[3px] overflow-hidden rounded-full bg-foreground/[0.07]"
                 role="img"
                 aria-label={present
                     .map((status) => `${counts[status]} ${STATUS_STYLES[status].label.toLowerCase()}`)

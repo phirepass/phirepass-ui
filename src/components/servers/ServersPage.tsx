@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import { AlertTriangle, Network, Radio, Server, ShieldAlert, Users } from 'lucide-react';
+import { AlertTriangle, Server, ShieldAlert } from 'lucide-react';
 import { toast } from 'sonner';
 
 import { AlertStrip, type AlertEntry } from '@/components/AlertStrip';
@@ -188,10 +188,10 @@ export default function ServersPage() {
 
             <StatTiles
                 tiles={[
-                    { label: 'Total servers', value: servers.length, icon: Server, tone: 'primary' },
-                    { label: 'Online', value: counts.online, icon: Radio, tone: 'success', hint: `${counts.draining} draining` },
-                    { label: 'Sessions', value: totals.sessions, icon: Users, tone: 'violet', hint: `${totals.connections} browser clients` },
-                    { label: 'Nodes', value: totals.nodes, icon: Network, tone: 'info', hint: 'Across serving instances' },
+                    { label: 'Servers', value: servers.length },
+                    { label: 'Online', value: counts.online, tone: 'success', of: servers.length, hint: `${counts.draining} draining` },
+                    { label: 'Sessions', value: totals.sessions, hint: `${totals.connections} browser clients` },
+                    { label: 'Nodes', value: totals.nodes, hint: 'Across serving instances' },
                 ]}
             />
 

@@ -28,6 +28,8 @@
     --color-violet-foreground: hsl(var(--violet-foreground));
     --color-pink: hsl(var(--pink));
     --color-lime: hsl(var(--lime));
+    --color-cta: hsl(var(--cta));
+    --color-cta-foreground: hsl(var(--cta-foreground));
     --color-border: hsl(var(--border));
     --color-input: hsl(var(--input));
     --color-ring: hsl(var(--ring));
@@ -50,15 +52,9 @@
     --radius-md: calc(var(--radius) - 1px);
     --radius-sm: calc(var(--radius) - 2px);
 
-    /* IBM Plex: an engineering face, drawn for technical documentation, with
-        a mono sibling that shares its metrics — hostnames and IPs sit on the
-        same baseline as the prose around them. Loaded in src/app/layout.tsx. */
-    --font-sans:
-        var(--font-plex-sans), "IBM Plex Sans", system-ui, "Segoe UI", Roboto,
-        sans-serif;
-    --font-mono:
-        var(--font-plex-mono), "IBM Plex Mono", ui-monospace, "SF Mono",
-        Menlo, Consolas, monospace;
+    /* Geist and Geist Mono, loaded in src/app/layout.tsx. */
+    --font-sans: var(--font-geist), system-ui, "Segoe UI", Roboto, sans-serif;
+    --font-mono: var(--font-geist-mono), ui-monospace, "SF Mono", Menlo, Consolas, monospace;
 
     /* No vibrancy in the console. The variables stay so `.mac-material`
         call sites compile; they resolve to nothing. */
@@ -95,78 +91,90 @@
 
 @layer base {
     /*
-    * Slate console.
-    *
-    * Blue-grey rather than near-black: at this lightness a 1px border between
-    * two panels is still visible, which is what lets the layout drop shadows
-    * and gradients entirely. One interactive hue (cobalt). Green, amber and red
-    * belong to status only — a healthy node is green, a button never is.
+    * Aurora. Near-black glass lit by violet and blue; status colour is kept
+    * for status. Surfaces that tokens cannot express (glass, halo, the page's
+    * light) are the `pp-*` classes further down.
     */
     :root {
-        --background: 216 31% 8%;
-        --foreground: 216 25% 92%;
+        --background: 228 18% 4%;
+        --foreground: 225 20% 96%;
 
-        --card: 219 28% 11%;
-        --card-foreground: 216 25% 92%;
+        --card: 228 14% 8%;
+        --card-foreground: 225 20% 96%;
 
-        --popover: 219 26% 13%;
-        --popover-foreground: 216 25% 92%;
+        --popover: 228 14% 9%;
+        --popover-foreground: 225 20% 96%;
 
-        /* High-emphasis neutral: titles, selected text, the near-white
-            control. Not the brand colour — that is `--accent`. */
-        --primary: 216 30% 96%;
-        --primary-foreground: 219 30% 10%;
+        --primary: 0 0% 98%;
+        --primary-foreground: 228 18% 5%;
 
-        --secondary: 218 24% 15%;
-        --secondary-foreground: 216 25% 92%;
+        --secondary: 228 12% 12%;
+        --secondary-foreground: 225 20% 96%;
 
-        --muted: 218 22% 17%;
-        --muted-foreground: 216 13% 62%;
+        --muted: 228 12% 14%;
+        --muted-foreground: 226 9% 59%;
 
-        /* Cobalt. Actions, selection, focus, healthy-metric bars. */
-        --accent: 224 86% 62%;
+        /* Violet. Selection, focus, links, healthy meters. */
+        --accent: 248 100% 74%;
         --accent-foreground: 0 0% 100%;
 
-        --destructive: 356 72% 58%;
+        /* The one call to action: a lit white button, Linear-style. */
+        --cta: 225 20% 96%;
+        --cta-foreground: 228 18% 5%;
+        --cta-shadow: 0 0 0 1px hsl(0 0% 100% / 0.22), 0 8px 24px -8px hsl(0 0% 100% / 0.35);
+
+        --destructive: 354 100% 68%;
         --destructive-foreground: 0 0% 100%;
 
-        --success: 152 60% 46%;
-        --success-foreground: 0 0% 100%;
+        --success: 150 72% 56%;
+        --success-foreground: 228 18% 5%;
 
-        --warning: 38 92% 56%;
-        --warning-foreground: 219 30% 8%;
+        --warning: 40 90% 61%;
+        --warning-foreground: 228 18% 5%;
 
-        --info: 199 80% 58%;
-        --info-foreground: 219 30% 8%;
+        --info: 199 100% 68%;
+        --info-foreground: 228 18% 5%;
 
-        --violet: 262 70% 70%;
-        --violet-foreground: 0 0% 100%;
+        --violet: 296 100% 77%;
+        --violet-foreground: 228 18% 5%;
 
-        --pink: 322 66% 68%;
-        --lime: 96 46% 56%;
+        --pink: 330 90% 72%;
+        --lime: 96 60% 60%;
 
-        --border: 218 23% 20%;
-        --input: 219 30% 9%;
-        --ring: 224 86% 62%;
+        --border: 228 10% 15%;
+        --input: 228 16% 6%;
+        --ring: 248 100% 74%;
 
-        /* 6px. Small and consistent: controls and panels share it, dialogs
-            step up to 8px. */
-        --radius: 0.375rem;
+        --radius: 0.625rem;
+        --card-radius: 18px;
 
-        --hairline: hsl(218 23% 20%);
-        --hairline-strong: hsl(218 20% 28%);
-        --specular: transparent;
+        --hairline: hsl(0 0% 100% / 0.075);
+        --hairline-strong: hsl(0 0% 100% / 0.13);
+        --specular: hsl(0 0% 100% / 0.07);
 
-        /* Control fills, kept as `background-image` variables so the existing
-            `bg-[image:var(--fill-*)]` call sites keep working — each is now a
-            flat colour (a one-stop gradient) or a plain tint overlay. */
+        --sidebar-background: 228 18% 4%;
+        --sidebar-foreground: 226 12% 78%;
+        --sidebar-primary: 0 0% 98%;
+        --sidebar-primary-foreground: 228 18% 5%;
+        --sidebar-accent: 228 12% 11%;
+        --sidebar-accent-foreground: 225 20% 96%;
+        --sidebar-border: 228 10% 11%;
+        --sidebar-ring: 248 100% 74%;
+
+        /* Meter gradient (rings, bars). */
+        --meter-from: 248 100% 74%;
+        --meter-to: 199 100% 68%;
+    }
+
+    /* Control fills, shared: flat tints over whatever theme is active. */
+    :root {
         --fill-sheen: none;
         --fill-sheen-hover: linear-gradient(hsl(0 0% 100% / 0.08), hsl(0 0% 100% / 0.08));
         --fill-sheen-pressed: linear-gradient(hsl(0 0% 0% / 0.12), hsl(0 0% 0% / 0.12));
-        --fill-control: linear-gradient(hsl(218 24% 15%), hsl(218 24% 15%));
-        --fill-control-hover: linear-gradient(hsl(218 22% 19%), hsl(218 22% 19%));
-        --fill-accent: linear-gradient(hsl(224 86% 62%), hsl(224 86% 62%));
-        --fill-thumb: linear-gradient(hsl(218 20% 27%), hsl(218 20% 27%));
+        --fill-control: linear-gradient(hsl(var(--secondary)), hsl(var(--secondary)));
+        --fill-control-hover: linear-gradient(hsl(var(--muted)), hsl(var(--muted)));
+        --fill-accent: linear-gradient(hsl(var(--accent)), hsl(var(--accent)));
+        --fill-thumb: linear-gradient(hsl(var(--muted)), hsl(var(--muted)));
 
         --fill-toolbar: linear-gradient(hsl(var(--background)), hsl(var(--background)));
         --fill-menu: linear-gradient(hsl(var(--popover)), hsl(var(--popover)));
@@ -177,17 +185,11 @@
         --glow-danger: none;
 
         --gradient-dark: linear-gradient(hsl(var(--background)), hsl(var(--background)));
-        --gradient-card: linear-gradient(hsl(var(--card)), hsl(var(--card)));
+        /* Aurora glass: the same top-lit fill as `.pp-panel`, for every card that
+            still carries `.gradient-card` (tokens, servers, notifications, settings,
+            pipelines, profile). */
+        --gradient-card: linear-gradient(180deg, hsl(0 0% 100% / 0.055), hsl(0 0% 100% / 0.018));
         --gradient-accent: linear-gradient(hsl(var(--accent)), hsl(var(--accent)));
-
-        --sidebar-background: 218 32% 6%;
-        --sidebar-foreground: 216 18% 80%;
-        --sidebar-primary: 216 30% 96%;
-        --sidebar-primary-foreground: 219 30% 10%;
-        --sidebar-accent: 218 24% 13%;
-        --sidebar-accent-foreground: 216 25% 94%;
-        --sidebar-border: 218 26% 14%;
-        --sidebar-ring: 224 86% 62%;
     }
 }
 
@@ -307,7 +309,7 @@
     */
     .gradient-card {
         background: var(--gradient-card);
-        box-shadow: var(--shadow-window);
+        box-shadow: inset 0 1px 0 hsl(0 0% 100% / 0.07), 0 20px 40px -24px hsl(0 0% 0% / 0.8);
     }
 
     .gradient-accent {
@@ -547,6 +549,159 @@
         .pp-flow {
             stroke-dasharray: none;
             opacity: 0;
+        }
+    }
+}
+
+/*
+ * ───────────────────────── Aurora surfaces ─────────────────────────
+ * What tokens alone cannot express: the page's light, the glass card plate,
+ * the halo a card casts, the page title. Components opt in with the `pp-*`
+ * classes.
+ */
+@layer components {
+    /* The page's light: from above-left in violet and from the right in blue,
+        with a whisper of grain so the gradients never band. */
+    body::before {
+        content: "";
+        position: fixed;
+        inset: 0;
+        z-index: -1;
+        pointer-events: none;
+        background:
+            radial-gradient(900px 520px at 12% -10%, hsl(248 100% 66% / 0.2), transparent 60%),
+            radial-gradient(700px 500px at 95% 0%, hsl(199 100% 58% / 0.11), transparent 60%),
+            radial-gradient(800px 600px at 50% 120%, hsl(150 72% 56% / 0.05), transparent 60%);
+    }
+
+    body::after {
+        content: "";
+        position: fixed;
+        inset: 0;
+        z-index: -1;
+        pointer-events: none;
+        opacity: 0.05;
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence baseFrequency='.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+    }
+
+    /* ── the card plate ── */
+    .pp-panel {
+        position: relative;
+        border-radius: var(--card-radius);
+        transition: border-color 0.15s var(--ease-mac), box-shadow 0.2s var(--ease-mac), transform 0.2s var(--ease-mac);
+    }
+
+    /* Glass. A faint top-lit fill, and a gradient edge drawn with a
+        masked pseudo-element so it can be brighter at the top than the sides. */
+    .pp-panel {
+        background: linear-gradient(180deg, hsl(0 0% 100% / 0.055), hsl(0 0% 100% / 0.018));
+        box-shadow: inset 0 1px 0 hsl(0 0% 100% / 0.07), 0 20px 40px -24px hsl(0 0% 0% / 0.8);
+        overflow: hidden;
+        isolation: isolate;
+    }
+
+    .pp-panel::before {
+        content: "";
+        position: absolute;
+        inset: 0;
+        border-radius: inherit;
+        padding: 1px;
+        background: linear-gradient(180deg, hsl(0 0% 100% / 0.15), hsl(0 0% 100% / 0.035) 40%, hsl(0 0% 100% / 0.07));
+        -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+        -webkit-mask-composite: xor;
+        mask-composite: exclude;
+        pointer-events: none;
+        z-index: 2;
+    }
+
+    .pp-panel:hover {
+        box-shadow: inset 0 1px 0 hsl(0 0% 100% / 0.09), 0 26px 48px -24px hsl(0 0% 0% / 0.9);
+    }
+
+
+
+
+
+    .pp-panel[data-dim="true"] > :not(.pp-halo) {
+        opacity: 0.5;
+    }
+
+    .pp-panel[data-dim="true"] {
+        filter: saturate(0.25);
+    }
+
+    /* The coloured light a card casts in its corner. The
+        component sets `--halo` to the status colour it wants. */
+    .pp-halo {
+        position: absolute;
+        z-index: -1;
+        width: 240px;
+        height: 170px;
+        right: -70px;
+        top: -90px;
+        border-radius: 50%;
+        filter: blur(42px);
+        opacity: 0.32;
+        background: var(--halo, hsl(var(--accent)));
+        pointer-events: none;
+    }
+
+    /* ── page title ── */
+    .pp-title {
+        font-weight: 600;
+        letter-spacing: -0.04em;
+        line-height: 1.05;
+    }
+
+    .pp-title {
+        background: linear-gradient(180deg, #fff 30%, hsl(0 0% 100% / 0.55));
+        -webkit-background-clip: text;
+        background-clip: text;
+        color: transparent;
+    }
+
+
+    /* ── sidebar ── */
+    .pp-sidebar {
+        background: hsl(228 18% 4% / 0.55);
+        backdrop-filter: blur(18px) saturate(1.4);
+        border-color: var(--hairline);
+    }
+
+    .pp-nav-active {
+        background: hsl(0 0% 100% / 0.07);
+        box-shadow: inset 0 1px 0 hsl(0 0% 100% / 0.07), 0 0 0 1px hsl(0 0% 100% / 0.05);
+    }
+
+    .pp-nav-active::before {
+        display: none;
+    }
+}
+
+@layer utilities {
+    /* Down: the only thing on a healthy page that moves. */
+    @keyframes pp-signal-ring {
+        0% { transform: scale(0.6); opacity: 0.9; }
+        100% { transform: scale(2.4); opacity: 0; }
+    }
+
+    .pp-signal-ring {
+        animation: pp-signal-ring 1.8s var(--ease-mac) infinite;
+    }
+
+    @keyframes pp-signal-pending {
+        0%, 100% { opacity: 1; }
+        50% { opacity: 0.35; }
+    }
+
+    .pp-signal-pending {
+        animation: pp-signal-pending 1.4s ease-in-out infinite;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        .pp-signal-ring,
+        .pp-signal-pending {
+            animation: none;
         }
     }
 }

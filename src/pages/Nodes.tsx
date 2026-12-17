@@ -4,6 +4,8 @@ import React, { useState, useEffect, useRef, useCallback } from 'react';
 // ...existing code...
 import { DashboardStats } from '@/components/DashboardStats';
 import { PageHeader } from '@/components/PageHeader';
+import { fleetSentence, summarizeFleet } from '@/lib/fleet-summary';
+import { recordCpuSamples } from '@/lib/use-cpu-history';
 import { NodeCard } from '@/components/NodeCard';
 import { BulkActionsBar } from '@/components/BulkActionsBar';
 import { AddNodeDialog } from '@/components/AddNodeDialog';
@@ -187,6 +189,8 @@ export default function Nodes() {
                  */
                 setNodes(nextNodes);
                 setCachedNodes(orgIdRef.current, nextNodes);
+                // The cards' CPU trend; the server keeps no history.
+                recordCpuSamples(nextNodes);
                 setError(null);
                 setNodesFresh(true);
                 hasLoadedNodesOnceRef.current = true;
@@ -1711,17 +1715,16 @@ export default function Nodes() {
         <div className="mx-auto w-full max-w-[1600px] px-4 py-5 md:px-6 space-y-5">
             <PageHeader
                 title="Nodes"
-                description="Manage your connected servers and infrastructure"
+                description={fleetSentence(summarizeFleet(visibleNodes))}
                 actions={(
                     <Button size="sm" onClick={handleAddNode} className="gap-2" disabled>
                         <Plus className="h-4 w-4" />
-                        Add Node
+                        Add node
                     </Button>
                 )}
             />
-
-            {/* Stats Section */}
             <DashboardStats nodes={visibleNodes} />
+
 
             {/* Loading State */}
             {loading && (

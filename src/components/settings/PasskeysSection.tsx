@@ -217,7 +217,7 @@ export function PasskeysSection() {
 
     return (
         <>
-            <section className="mac-squircle overflow-hidden rounded-2xl border border-hairline" aria-label="Passkeys">
+            <section className="gradient-card mac-squircle overflow-hidden rounded-2xl border border-hairline" aria-label="Passkeys">
                 <div className="flex flex-col gap-5 p-6 sm:flex-row sm:items-start sm:justify-between">
                     <div className="flex min-w-0 items-start gap-4">
                         <span

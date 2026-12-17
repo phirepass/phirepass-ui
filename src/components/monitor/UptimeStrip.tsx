@@ -2,6 +2,8 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import { cn } from '@/lib/utils';
 import type { DailyBucket } from '@/types/monitor';
 
+import { dayTone, type DayTone } from './monitor-display';
+
 /**
  * The 30-day bar every status page has. One bar per day, coloured by that day's
  * worst outcome.
@@ -36,32 +38,7 @@ export function UptimeStrip({
     return (
         <div className={cn('flex items-end gap-[2px]', className)}>
             {daily.map((day) => {
-                const hasUnknown = day.unknown_checks > 0;
-                const hasDegraded = day.degraded_checks > 0;
-                const hasDown = day.down_checks > 0;
-                // `checks` includes unknowns, so a verdict needs the difference.
-                const hasVerdict = day.checks - day.unknown_checks > 0;
-                const uptime = day.uptime_pct;
-
-                // Worst outcome wins, and `degraded` counts as an outcome. A
-                // slow success does not move `uptime_pct` — it is still a
-                // success — so without an explicit branch a day spent entirely
-                // degraded computes to 100% and draws solid green, hiding the
-                // exact trend the state exists to make visible.
-                const tone = !hasVerdict && !hasUnknown
-                    ? 'bg-muted/60'
-                    : !hasVerdict
-                        // Attempted all day, learned nothing.
-                        ? 'bg-warning/50'
-                        : hasDown
-                            ? uptime !== null && uptime >= 99
-                                ? 'bg-warning/80'
-                                : 'bg-destructive/80'
-                            : hasDegraded
-                                ? 'bg-warning/80'
-                                : hasUnknown
-                                    ? 'bg-success/60'
-                                    : 'bg-success/80';
+                const tone = DAY_TONE_CLASS[dayTone(day)];
 
                 return (
                     <Tooltip key={day.day}>
@@ -75,31 +52,53 @@ export function UptimeStrip({
                             />
                         </TooltipTrigger>
                         <TooltipContent>
-                            <span className="font-mono text-xs">{day.day}</span>
-                            <br />
-                            {hasVerdict ? (
-                                <>
-                                    {uptime?.toFixed(2)}% up · {day.checks} check{day.checks === 1 ? '' : 's'}
-                                    {day.down_checks > 0 ? ` · ${day.down_checks} failed` : ''}
-                                    {day.degraded_checks > 0 ? ` · ${day.degraded_checks} slow` : ''}
-                                    {day.avg_latency_ms !== null ? ` · ${day.avg_latency_ms}ms avg` : ''}
-                                </>
-                            ) : hasUnknown ? null : (
-                                'No checks recorded'
-                            )}
-                            {hasUnknown ? (
-                                <>
-                                    {hasVerdict ? <br /> : null}
-                                    <span className="text-warning">
-                                        {day.unknown_checks} check{day.unknown_checks === 1 ? '' : 's'} did not
-                                        complete — the agent did not answer
-                                    </span>
-                                </>
-                            ) : null}
+                            <DayReport day={day} />
                         </TooltipContent>
                     </Tooltip>
                 );
             })}
         </div>
+    );
+}
+
+const DAY_TONE_CLASS: Record<DayTone, string> = {
+    empty: 'bg-muted/60',
+    // Attempted all day, learned nothing.
+    unknown: 'bg-warning/50',
+    down: 'bg-destructive/80',
+    warn: 'bg-warning/80',
+    partial: 'bg-success/60',
+    up: 'bg-success/80',
+};
+
+/** The hover report for one day, in words. */
+export function DayReport({ day }: { day: DailyBucket }) {
+    const hasUnknown = day.unknown_checks > 0;
+    const hasVerdict = day.checks - day.unknown_checks > 0;
+
+    return (
+        <>
+            <span className="font-mono text-xs">{day.day}</span>
+            <br />
+            {hasVerdict ? (
+                <>
+                    {day.uptime_pct?.toFixed(2)}% up · {day.checks} check{day.checks === 1 ? '' : 's'}
+                    {day.down_checks > 0 ? ` · ${day.down_checks} failed` : ''}
+                    {day.degraded_checks > 0 ? ` · ${day.degraded_checks} slow` : ''}
+                    {day.avg_latency_ms !== null ? ` · ${day.avg_latency_ms}ms avg` : ''}
+                </>
+            ) : hasUnknown ? null : (
+                'No checks recorded'
+            )}
+            {hasUnknown ? (
+                <>
+                    {hasVerdict ? <br /> : null}
+                    <span className="text-warning">
+                        {day.unknown_checks} check{day.unknown_checks === 1 ? '' : 's'} did not
+                        complete — the agent did not answer
+                    </span>
+                </>
+            ) : null}
+        </>
     );
 }

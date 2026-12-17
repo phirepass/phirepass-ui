@@ -142,14 +142,14 @@ export default function Monitoring() {
             {/* Page Header */}
             <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
                 <div>
-                    <h1 className="text-2xl font-bold text-foreground">Monitoring</h1>
+                    <h1 className="pp-title text-[34px] text-foreground md:text-[40px]">Monitoring</h1>
                     <p className="text-muted-foreground">Monitor uptime, SSL certificates, DNS records, cron jobs, and CI/CD pipelines</p>
                 </div>
             </div>
 
             {/* Stats Overview */}
             <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
-                <div className="p-4 bg-card border border-hairline rounded-lg">
+                <div className="p-4 gradient-card border border-hairline rounded-xl">
                     <div className="flex items-center gap-2 text-muted-foreground text-sm">
                         <Globe className="h-4 w-4 text-green-500" />
                         Sites Up
@@ -158,7 +158,7 @@ export default function Monitoring() {
                         {mockUptimeMonitors.filter(m => m.status === 'up').length}/{mockUptimeMonitors.length}
                     </p>
                 </div>
-                <div className="p-4 bg-card border border-hairline rounded-lg">
+                <div className="p-4 gradient-card border border-hairline rounded-xl">
                     <div className="flex items-center gap-2 text-muted-foreground text-sm">
                         <Shield className="h-4 w-4 text-blue-500" />
                         SSL Valid
@@ -167,7 +167,7 @@ export default function Monitoring() {
                         {mockSslCertificates.filter(c => c.status === 'valid').length}/{mockSslCertificates.length}
                     </p>
                 </div>
-                <div className="p-4 bg-card border border-hairline rounded-lg">
+                <div className="p-4 gradient-card border border-hairline rounded-xl">
                     <div className="flex items-center gap-2 text-muted-foreground text-sm">
                         <Server className="h-4 w-4 text-purple-500" />
                         DNS OK
@@ -176,7 +176,7 @@ export default function Monitoring() {
                         {mockDnsMonitors.filter(d => d.status === 'match').length}/{mockDnsMonitors.length}
                     </p>
                 </div>
-                <div className="p-4 bg-card border border-hairline rounded-lg">
+                <div className="p-4 gradient-card border border-hairline rounded-xl">
                     <div className="flex items-center gap-2 text-muted-foreground text-sm">
                         <Clock className="h-4 w-4 text-yellow-500" />
                         Crons OK
@@ -185,7 +185,7 @@ export default function Monitoring() {
                         {mockCronJobs.filter(c => c.status === 'success').length}/{mockCronJobs.length}
                     </p>
                 </div>
-                <div className="p-4 bg-card border border-hairline rounded-lg">
+                <div className="p-4 gradient-card border border-hairline rounded-xl">
                     <div className="flex items-center gap-2 text-muted-foreground text-sm">
                         <GitBranch className="h-4 w-4 text-cyan-500" />
                         CI/CD OK

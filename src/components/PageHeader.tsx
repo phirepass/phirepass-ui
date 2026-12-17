@@ -21,19 +21,21 @@ interface PageHeaderProps {
  * The title block every dashboard page opens with. Extracted so Tokens, Uptime,
  * and anything added later inherit the same rhythm as the Nodes page rather
  * than each re-deriving the spacing by eye.
+ *
+ * The title is a display line, not a label: large, tight, and drawn by the
+ * stylesheet (`.pp-title`: lit gradient type).
+ * No rule underneath; the space and the size are what separate it.
  */
 export function PageHeader({ title, description, actions, badge, className }: PageHeaderProps) {
     return (
-        // Ruled off from the content below: the rule, not a card, is what
-        // separates a page's title from its data.
-        <div className={cn('flex flex-col gap-3 border-b border-hairline pb-4 md:flex-row md:items-end md:justify-between', className)}>
+        <div className={cn('flex flex-col gap-4 pb-2 pt-3 md:flex-row md:items-end md:justify-between', className)}>
             <div className="min-w-0">
-                <div className="flex items-center gap-2.5">
-                    <h1 className="text-[20px] font-semibold leading-7 text-foreground">{title}</h1>
+                <div className="flex items-center gap-3">
+                    <h1 className="pp-title text-[34px] text-foreground md:text-[40px]">{title}</h1>
                     {badge}
                 </div>
                 {description ? (
-                    <p className="mt-0.5 max-w-[72ch] text-[13px] text-muted-foreground">{description}</p>
+                    <p className="mt-2.5 max-w-[72ch] text-[14px] leading-5 text-muted-foreground">{description}</p>
                 ) : null}
             </div>
             {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}

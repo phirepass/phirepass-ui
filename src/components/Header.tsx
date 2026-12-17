@@ -115,7 +115,7 @@ function NavRow({ item, active, onNavigate, size = 'sm' }: {
                 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
                 size === 'sm' ? 'h-8 text-[13px]' : 'h-11 text-[15px]',
                 active
-                    ? 'bg-sidebar-accent text-sidebar-accent-foreground before:absolute before:inset-y-1.5 before:-left-3 before:w-[3px] before:rounded-r-sm before:bg-accent [&_svg]:text-accent'
+                    ? 'pp-nav-active bg-sidebar-accent text-sidebar-accent-foreground before:absolute before:inset-y-1.5 before:-left-3 before:w-[3px] before:rounded-r-sm before:bg-accent [&_svg]:text-accent'
                     : 'text-sidebar-foreground/80 hover:bg-sidebar-accent/60 hover:text-sidebar-accent-foreground [&_svg]:text-muted-foreground',
             )}
         >
@@ -209,7 +209,7 @@ export function Header({ user, onLogout }: HeaderProps) {
             {/* Desktop sidebar */}
             <aside
                 aria-label="Sidebar"
-                className="fixed inset-y-0 left-0 z-40 hidden w-56 flex-col border-r border-sidebar-border bg-sidebar pt-[env(safe-area-inset-top)] md:flex"
+                className="pp-sidebar fixed inset-y-0 left-0 z-40 hidden w-56 flex-col border-r border-sidebar-border bg-sidebar pt-[env(safe-area-inset-top)] md:flex"
             >
                 <div className="flex h-12 shrink-0 items-center px-4">
                     {wordmark('-sidebar')}

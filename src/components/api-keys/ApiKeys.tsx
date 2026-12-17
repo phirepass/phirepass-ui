@@ -143,7 +143,7 @@ const ApiKeys = () => {
         {/* Page Header */}
         <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
         <div>
-            <h1 className="text-2xl font-bold text-foreground">API Keys</h1>
+            <h1 className="pp-title text-[34px] text-foreground md:text-[40px]">API Keys</h1>
             <p className="text-muted-foreground">Manage programmatic access to your account</p>
         </div>
 
@@ -252,14 +252,14 @@ const ApiKeys = () => {
 
         {/* Stats */}
         <div className="grid grid-cols-2 gap-4">
-        <div className="p-4 bg-card border border-hairline rounded-lg">
+        <div className="p-4 gradient-card border border-hairline rounded-xl">
             <div className="flex items-center gap-2 text-muted-foreground text-sm">
             <Key className="h-4 w-4" />
             Active Keys
             </div>
             <p className="text-2xl font-bold text-foreground mt-1">{activeKeys.length}</p>
         </div>
-        <div className="p-4 bg-card border border-hairline rounded-lg">
+        <div className="p-4 gradient-card border border-hairline rounded-xl">
             <div className="flex items-center gap-2 text-muted-foreground text-sm">
             <Shield className="h-4 w-4" />
             Revoked Keys

@@ -260,7 +260,7 @@ export function TwoFactorSection() {
         <>
             <section
                 className={cn(
-                    'mac-squircle overflow-hidden rounded-2xl border',
+                    'gradient-card mac-squircle overflow-hidden rounded-2xl border',
                     enabled ? 'border-hairline' : 'border-hairline',
                 )}
                 aria-label="Two-factor authentication"

@@ -390,7 +390,7 @@ export default function UsersPage() {
 
                                     {/* One container, hairline dividers — the group
                                         is the object, not each person inside it. */}
-                                    <div className="divide-y divide-hairline overflow-hidden rounded-lg border border-hairline bg-card">
+                                    <div className="gradient-card divide-y divide-hairline overflow-hidden rounded-xl border border-hairline">
                                         {entries.map((member) => (
                                             <MemberRow
                                                 key={member.id}

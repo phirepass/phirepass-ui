@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import dynamic from 'next/dynamic';
 import { TunnelNode } from '@/types/node';
 import { LocationDetails } from './LocationDetails';
@@ -12,11 +12,14 @@ import {
 } from './disk-display';
 import { flagFromCountryCode, hasCoordinates, locationLabel } from '@/lib/geo';
 import { StatusIndicator } from './StatusIndicator';
+import { OsBadge, RingGauge, StatusDot, severity, type StatusTone } from './theme/primitives';
+import { Sparkline } from './theme/Sparkline';
+import { useCpuHistory } from '@/lib/use-cpu-history';
+import { trendWindowLabel } from '@/lib/cpu-history';
 import { Button } from './ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from './ui/dialog';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from './ui/tabs';
 import {
-    ChevronRight,
     Container as ContainerIcon,
     Eye,
     EyeOff,
@@ -384,34 +387,75 @@ export function NodeCard({
 
     const blur = (value: string) => (ipBlurred ? '••••••••' : value);
 
+    const isAcquiring = (isResolving || showConnectedLoader) && !isIncompatible;
+    const dotTone: StatusTone = isIncompatible
+        ? 'warn'
+        : isAcquiring
+            ? 'pending'
+            : node.is_online ? 'ok' : 'idle';
+    // The fullest mount, not the aggregate, decides whether the disk is a problem.
+    const diskSeverityPercent = isLive && hasDiskStats
+        ? (fullestDisk ? percentUsed(fullestDisk) : diskPercent)
+        : null;
+    const worstReading = isLive
+        ? Math.max(cpuPercent, memoryPercent, diskSeverityPercent ?? 0)
+        : 0;
+    const worstLevel = severity(worstReading);
+    const cardAlert: 'warn' | null = worstLevel === 'danger' ? 'warn' : null;
+    // The light a card casts (Aurora): violet when healthy, red when a reading
+    // pages someone, none when there is nothing live to report.
+    const haloColour = !isLive
+        ? 'transparent'
+        : worstLevel === 'danger'
+            ? 'hsl(var(--destructive))'
+            : worstLevel === 'warn'
+                ? 'hsl(var(--warning))'
+                : 'hsl(var(--accent))';
+    const nodeCity = publicIpInfo?.city?.trim() || '';
+    const memoryHint = `${formatBytes(node.stats.host_mem_used_bytes)} of ${formatBytes(node.stats.host_mem_total_bytes)}`;
+    const diskHint = hasDiskStats
+        ? `${formatBytes(diskUsedBytes)} of ${formatBytes(diskTotalBytes)}${fullestDisk ? ` · fullest ${fullestDisk.mount} ${percentUsed(fullestDisk).toFixed(0)}%` : ''}`
+        : 'No storage reported';
+
     return (
         <div className="relative h-full">
             {/*
              * The card answers three questions and nothing else: is it up, is it
              * healthy, how do I get in. Everything an operator reads less often —
-             * addresses, mounts, the map, process counts — lives behind Details,
-             * so a fleet of twenty reads as twenty rows of the same shape.
+             * addresses, mounts, the full map, process counts — lives behind
+             * Details.
+             *
+             * A glass plate with ring gauges, and a status-coloured light in
+             * its corner that turns red when a reading would page someone.
              */}
             <div
-                className={cn(
-                    'group flex h-full flex-col rounded-lg border border-hairline bg-card transition-colors duration-100',
-                    'hover:border-hairline-strong',
-                )}
+                className="pp-panel group flex h-full flex-col"
+                data-dim={isConfirmedOffline ? 'true' : undefined}
+                data-alert={isLive && cardAlert ? cardAlert : undefined}
             >
+                <span
+                    aria-hidden
+                    className="pp-halo"
+                    style={{ ['--halo' as string]: haloColour }}
+                />
+
                 {/* Header */}
-                <div className="flex items-start gap-2.5 px-3.5 pt-3">
-                    <span className="mt-[6px] shrink-0">
-                        <StatusIndicator isOnline={node.is_online} pending={isResolving || showConnectedLoader} size="sm" />
-                    </span>
+                <div className="flex items-center gap-3 px-[18px] pt-[18px]">
+                    <OsBadge os={osLabel} />
                     <div className="min-w-0 flex-1">
                         <div className="flex min-w-0 items-center gap-2">
-                            <h3 className="truncate text-[14px] font-semibold leading-5 text-foreground">
+                            <button
+                                type="button"
+                                onClick={() => setDetailsOpen(true)}
+                                className="min-w-0 truncate rounded-sm text-left text-[15px] font-semibold leading-5 tracking-[-0.015em] text-foreground transition-colors hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                                aria-label={`View details for ${node.name}`}
+                            >
                                 {node.name}
-                            </h3>
+                            </button>
                             {isShared ? (
                                 <Tooltip>
                                     <TooltipTrigger asChild>
-                                        <span className="shrink-0 rounded-sm border border-hairline px-1 text-[10px] leading-4 text-muted-foreground">
+                                        <span className="shrink-0 rounded-full bg-foreground/[0.07] px-1.5 text-[10.5px] font-medium leading-[18px] text-muted-foreground">
                                             Shared
                                         </span>
                                     </TooltipTrigger>
@@ -419,11 +463,13 @@ export function NodeCard({
                                 </Tooltip>
                             ) : null}
                         </div>
-                        <p className="mt-0.5 flex min-w-0 items-center gap-1.5 text-[12px] leading-4 text-muted-foreground">
+                        <p className="mt-0.5 flex min-w-0 items-center gap-1.5 text-[12.5px] leading-4 text-muted-foreground">
                             {countryFlag ? (
                                 <span aria-hidden="true" className="shrink-0" title={nodeLocationLabel || undefined}>{countryFlag}</span>
                             ) : null}
-                            <span className="truncate">{osLabel}</span>
+                            <span className="truncate">
+                                {nodeCity ? `${nodeCity} · ` : ''}{osLabel}
+                            </span>
                             {isContainer ? (
                                 <Tooltip>
                                     <TooltipTrigger asChild>
@@ -435,24 +481,18 @@ export function NodeCard({
                         </p>
                     </div>
                     <div className="flex shrink-0 items-center gap-1">
-                        {isLive ? (
-                            <span className="pt-[3px] text-[12px] tabular-nums text-muted-foreground" title="Host uptime">
-                                {formatDuration(node.stats.host_uptime_secs)}
+                        <span className="flex items-center gap-1.5 whitespace-nowrap rounded-full border border-hairline bg-foreground/[0.04] px-2.5 py-1 text-[12px]">
+                            <StatusDot tone={dotTone} />
+                            <span className={isLive ? 'text-foreground' : statusTone}>
+                                {isLive ? formatDuration(node.stats.host_uptime_secs) : statusLabel}
                             </span>
-                        ) : (
-                            <span className={cn('flex items-center gap-1 pt-[3px] text-[12px] font-medium', statusTone)}>
-                                {(isResolving || showConnectedLoader) && !isIncompatible ? (
-                                    <Loader2 className="h-3 w-3 animate-spin" />
-                                ) : null}
-                                {statusLabel}
-                            </span>
-                        )}
+                        </span>
                         <DropdownMenu>
                             <DropdownMenuTrigger asChild>
                                 <Button
                                     variant="ghost"
                                     size="icon"
-                                    className="-mr-1.5 h-7 w-7 text-muted-foreground hover:text-foreground md:h-7 md:w-7"
+                                    className="-mr-2 h-7 w-7 text-muted-foreground opacity-70 transition-opacity hover:text-foreground group-hover:opacity-100 data-[state=open]:opacity-100 md:h-7 md:w-7"
                                     aria-label={`Open actions for ${node.name}`}
                                 >
                                     <MoreVertical className="h-4 w-4" />
@@ -491,41 +531,38 @@ export function NodeCard({
                     </div>
                 </div>
 
-                {/* Resources. One row, three readings. When the node is not live
-                    the numbers are from its last report, so they are withheld
-                    rather than shown as if current. */}
-                <div className="grid grid-cols-3 gap-3 px-3.5 pb-3 pt-2.5">
-                    <Meter
-                        label="CPU"
-                        value={cpuPercent}
-                        live={isLive}
-                        hint={`Load ${loadAverageLabel}`}
-                    />
-                    <Meter
-                        label="Memory"
-                        value={memoryPercent}
-                        live={isLive}
-                        hint={`${formatBytes(node.stats.host_mem_used_bytes)} of ${formatBytes(node.stats.host_mem_total_bytes)}`}
-                    />
-                    <Meter
-                        label="Disk"
-                        value={hasDiskStats ? diskPercent : null}
-                        live={isLive}
-                        // The aggregate is the reassuring number; the fullest mount
-                        // is the one that pages someone, so it gets the warning tone.
-                        tone={fullestDisk ? percentUsed(fullestDisk) : undefined}
-                        hint={hasDiskStats
-                            ? `${formatBytes(diskUsedBytes)} of ${formatBytes(diskTotalBytes)}${fullestDisk ? ` · fullest ${fullestDisk.mount} ${percentUsed(fullestDisk).toFixed(0)}%` : ''}`
-                            : 'No storage reported'}
-                    />
+                {/* Resources. When the node is not live the numbers are from its
+                    last report, so they are withheld rather than shown as current. */}
+                <div className="grid grid-cols-3 px-[18px] pb-1 pt-4">
+                    <ResourceTip hint={isLive ? `Load ${loadAverageLabel}` : undefined}>
+                        <RingGauge label="CPU" value={isLive ? cpuPercent : null} />
+                    </ResourceTip>
+                    <ResourceTip hint={isLive ? memoryHint : undefined}>
+                        <RingGauge label="Memory" value={isLive ? memoryPercent : null} />
+                    </ResourceTip>
+                    <ResourceTip hint={isLive ? diskHint : undefined}>
+                        <RingGauge
+                            label="Disk"
+                            value={isLive && hasDiskStats ? diskPercent : null}
+                            // The aggregate is the reassuring number; the fullest
+                            // mount is the one that pages someone, so it sets the colour.
+                            severityValue={diskSeverityPercent}
+                        />
+                    </ResourceTip>
                 </div>
 
-                {/* Services + details */}
-                <div className="mt-auto flex items-center gap-0.5 border-t border-hairline px-2 py-1.5">
+                {/* CPU over the last ten minutes, as this browser has seen it
+                    (src/lib/cpu-history.ts). Only while live: an offline
+                    node's last line is history, not a trend. */}
+                {isLive ? <CpuTrend nodeId={node.id} cpu={cpuPercent} /> : null}
+
+                {/* Services. */}
+                <div className="mt-auto flex items-center gap-1.5 px-[18px] pb-4 pt-4">
                     {services.map(({ kind, label, Icon }) => {
                         const count = serviceCount(kind);
                         const configured = count > 0;
                         const tint = SERVICE_TINTS[kind];
+                        const usable = isLive && !actionsDisabled;
 
                         return (
                             <Tooltip key={kind}>
@@ -535,25 +572,30 @@ export function NodeCard({
                                         onClick={() => void runOrPickInstance(kind)}
                                         // An empty slot is an add button, which is
                                         // configuration — a grantee cannot use it.
-                                        disabled={!isLive || actionsDisabled || (!configured && !canManage)}
+                                        disabled={!usable || (!configured && !canManage)}
                                         aria-label={configured
                                             ? `Open ${label} on ${node.name}`
                                             : canManage
                                                 ? `Add a ${label} service to ${node.name}`
                                                 : `No ${label} service on ${node.name}`}
                                         className={cn(
-                                            'flex h-7 items-center gap-1.5 rounded-md px-2 text-[12px] font-medium transition-colors',
-                                            'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/70',
-                                            'disabled:cursor-not-allowed disabled:opacity-40',
+                                            'flex h-[34px] min-w-0 items-center justify-center gap-1.5 rounded-[10px] text-[12.5px] font-medium transition-colors',
+                                            'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                                            'disabled:cursor-not-allowed',
+                                            'flex-1',
                                             configured
-                                                ? 'text-foreground hover:bg-secondary'
-                                                : 'text-muted-foreground/60 hover:bg-secondary hover:text-muted-foreground',
+                                                ? 'border border-hairline bg-foreground/[0.04] text-foreground enabled:hover:border-hairline-strong enabled:hover:bg-foreground/[0.08] disabled:opacity-50'
+                                                : 'border border-dashed border-hairline text-muted-foreground/50 enabled:hover:border-hairline-strong enabled:hover:text-muted-foreground disabled:opacity-40',
                                         )}
                                     >
-                                        <Icon className={cn('h-3.5 w-3.5 shrink-0', configured ? tint.icon : '')} />
-                                        <span>{label}</span>
+                                        {configured ? (
+                                            <Icon className={cn('h-3.5 w-3.5 shrink-0', tint.icon)} />
+                                        ) : (
+                                            <Plus className="h-3.5 w-3.5 shrink-0" />
+                                        )}
+                                        <span className="truncate">{label}</span>
                                         {configured && count > 1 ? (
-                                            <span className="tabular-nums text-muted-foreground">{count}</span>
+                                            <span className="font-mono text-[10px] tabular-nums text-muted-foreground">{count}</span>
                                         ) : null}
                                     </button>
                                 </TooltipTrigger>
@@ -569,16 +611,6 @@ export function NodeCard({
                             </Tooltip>
                         );
                     })}
-                    <Button
-                        variant="ghost"
-                        size="sm"
-                        className="ml-auto h-7 gap-0.5 px-2 text-[12px] text-muted-foreground hover:text-foreground md:h-7 md:px-2 md:text-[12px]"
-                        onClick={() => setDetailsOpen(true)}
-                        aria-label={`View details for ${node.name}`}
-                    >
-                        Details
-                        <ChevronRight className="h-3.5 w-3.5" />
-                    </Button>
                 </div>
             </div>
 
@@ -836,45 +868,42 @@ function meterTone(percent: number) {
     return { bar: 'bg-accent', text: 'text-foreground' };
 }
 
-/**
- * A card reading: label and number on one line, a 3px bar under it. `tone`
- * overrides the value used for colour, so the disk meter can show the aggregate
- * while warning on the fullest mount.
- */
-function Meter({ label, value, live, hint, tone }: {
-    label: string;
-    value: number | null;
-    live: boolean;
-    hint?: string;
-    tone?: number;
-}) {
-    const shown = live && value !== null;
-    const colour = meterTone(tone ?? value ?? 0);
-
-    const body = (
-        <div className="min-w-0">
-            <div className="flex items-baseline justify-between gap-1 text-[11px] leading-4">
-                <span className="text-muted-foreground">{label}</span>
-                <span className={cn('font-mono tabular-nums', shown ? colour.text : 'text-muted-foreground/60')}>
-                    {shown ? `${Math.round(value)}%` : '—'}
-                </span>
-            </div>
-            <div className="mt-1 h-[3px] overflow-hidden rounded-full bg-muted">
-                {shown ? (
-                    <div
-                        className={cn('h-full rounded-full transition-[width] duration-500', colour.bar)}
-                        style={{ width: `${Math.max(2, Math.min(100, value))}%` }}
-                    />
-                ) : null}
-            </div>
-        </div>
-    );
-
-    if (!hint || !shown) return body;
+/** The CPU sparkline row: label, window, and the line. */
+function CpuTrend({ nodeId, cpu }: { nodeId: string; cpu: number }) {
+    const samples = useCpuHistory(nodeId);
+    const values = samples.map(([, value]) => value);
+    const peak = values.length ? Math.max(...values) : null;
 
     return (
         <Tooltip>
-            <TooltipTrigger asChild>{body}</TooltipTrigger>
+            <TooltipTrigger asChild>
+                <div className="mx-[18px] mt-4 cursor-default">
+                    <div className="mb-1.5 flex items-baseline justify-between text-[11px] text-muted-foreground/80">
+                        <span>CPU · {samples.length > 1 ? `last ${trendWindowLabel(samples)}` : 'trend'}</span>
+                        <span className="font-mono tabular-nums">
+                            {samples.length > 1 ? `peak ${Math.round(peak ?? cpu)}%` : 'collecting…'}
+                        </span>
+                    </div>
+                    <Sparkline samples={samples} height={30} />
+                </div>
+            </TooltipTrigger>
+            <TooltipContent>
+                {samples.length > 1
+                    ? `${samples.length} readings over the last ${trendWindowLabel(samples)}, seen by this browser. The server keeps no CPU history, so the line restarts in a new tab.`
+                    : 'Recorded by this browser on each refresh (every 15s). The line fills in as readings arrive.'}
+            </TooltipContent>
+        </Tooltip>
+    );
+}
+
+/** Puts the precise figures behind a reading on hover. */
+function ResourceTip({ hint, children }: { hint?: string; children: ReactNode }) {
+    if (!hint) return <div>{children}</div>;
+    return (
+        <Tooltip>
+            <TooltipTrigger asChild>
+                <div className="cursor-default">{children}</div>
+            </TooltipTrigger>
             <TooltipContent>{hint}</TooltipContent>
         </Tooltip>
     );

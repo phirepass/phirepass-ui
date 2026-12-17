@@ -1,18 +1,4 @@
-import {
-    Activity,
-    AlertTriangle,
-    CalendarClock,
-    Clock,
-    Gauge,
-    HardDrive,
-    MoreVertical,
-    Pause,
-    Pencil,
-    Play,
-    RefreshCw,
-    Timer,
-    Trash2,
-} from 'lucide-react';
+import { MoreVertical, Pause, Pencil, Play, RefreshCw, Trash2 } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
 import {
@@ -24,14 +10,13 @@ import {
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
-import { LocationStrip } from '@/components/LocationStrip';
+import { Figure, KindChip, StatusDot, type StatusTone } from '@/components/theme/primitives';
 import { cn } from '@/lib/utils';
-import { hasCoordinates, locationLabel } from '@/lib/geo';
-import { MONITOR_KIND_LABELS, type MonitorSummary } from '@/types/monitor';
+import { flagFromCountryCode, hasCoordinates, locationLabel } from '@/lib/geo';
+import { MONITOR_KIND_LABELS, type MonitorKind, type MonitorStatus, type MonitorSummary } from '@/types/monitor';
 
-import { UptimeStrip } from './UptimeStrip';
+import { HistoryChart, type ChartTone } from './HistoryChart';
 import {
-    KIND_ICONS,
     KIND_STYLES,
     STATUS_STYLES,
     effectiveStatus,
@@ -65,7 +50,6 @@ export function MonitorCard({
 }: MonitorCardProps) {
     const status = effectiveStatus(monitor);
     const statusStyle = STATUS_STYLES[status];
-    const KindIcon = KIND_ICONS[monitor.kind];
     const kindStyle = KIND_STYLES[monitor.kind];
     const expiry = expiryFor(monitor);
     const expirySoon = expiry !== null && expiry.days <= monitor.expiry_warn_days;
@@ -73,413 +57,295 @@ export function MonitorCard({
     const uptime24h = monitor.window_24h.uptime_pct;
     const latency = monitor.last_latency_ms ?? monitor.window_24h.avg_latency_ms;
 
-    // Same locator the node cards use. Absent for `domain` monitors and private
-    // targets, which have nothing public to resolve — the strip renders nothing
-    // in that case rather than an empty frame.
+    // Where the target resolves to, as a flag and a place name. The map itself
+    // lives in the detail dialog: on a card it spent a fifth of the height on a
+    // picture of a city the caption already named.
     const plottable = hasCoordinates(monitor.location);
     const targetLocation = locationLabel(monitor.location);
+    const targetFlag = flagFromCountryCode(monitor.location?.country_code);
 
-    // Latency as a share of the degraded threshold, so the bar fills as a target
-    // slows toward being unacceptable and changes tone on the way.
-    const latencyPercent = latency === null
-        ? 0
-        : Math.min(100, (latency / Math.max(1, monitor.degraded_ms)) * 100);
     const latencyTone = latency === null
         ? 'text-muted-foreground'
-        : latencyPercent >= 100
+        : latency >= monitor.degraded_ms
             ? 'text-destructive'
-            : latencyPercent >= 70
+            : latency >= monitor.degraded_ms * 0.7
                 ? 'text-warning'
-                : 'text-accent';
-    const latencyBar = latency === null
-        ? 'bg-muted-foreground/40'
-        : latencyPercent >= 100
-            ? 'bg-destructive'
-            : latencyPercent >= 70
-                ? 'bg-warning'
-                : 'bg-accent';
+                : 'text-foreground';
+    const uptimeTone = uptime24h === null
+        ? 'text-muted-foreground'
+        : uptime24h >= 99.9
+            ? 'text-foreground'
+            : uptime24h >= 99
+                ? 'text-warning'
+                : 'text-destructive';
+    const uptime30 = monitor.window_30d.uptime_pct;
+
+    // The uptime figure without its "%", so the unit can be set small.
+    const [uptimeValue, uptimeUnit] = splitPercent(formatUptime(uptime24h));
+    const [uptime30Value, uptime30Unit] = splitPercent(formatUptime(uptime30));
+    const [latencyValue, latencyUnit] = splitLatency(latency);
+
+    const isDown = status === 'down';
+    const failing = status === 'down' || status === 'degraded';
+    const footnote = monitor.open_incident_since
+        ? `Down since ${formatRelativeTime(monitor.open_incident_since)}${monitor.last_error ? ` · ${monitor.last_error}` : ''}`
+        : failing && monitor.last_error
+            ? monitor.last_error
+            : expirySoon && expiry
+                ? `${expiry.kind === 'certificate' ? 'Certificate' : 'Domain'} expires in ${expiry.days}d`
+                : monitor.last_checked_at
+                    ? `Checked ${formatRelativeTime(monitor.last_checked_at)}`
+                    : 'Awaiting first check';
 
     return (
-        <div className="@container relative overflow-hidden rounded-xl md:overflow-visible">
-            <div
-                className={cn(
-                    'group gradient-card mac-squircle border border-hairline rounded-xl p-5 relative h-full flex flex-col',
-                    'transition-transform duration-300',
-                    'hover:border-hairline-strong hover:shadow-window-raised',
-                    monitor.paused && 'opacity-70'
-                )}
-            >
-                {/* Header */}
-                <div className="relative z-30">
-                    <div className="min-w-0 flex-1">
-                        {/*
-                        * The dot sits *inside* the title row rather than beside
-                        * the whole header block, so `items-center` aligns it to
-                        * the title itself. Positioning it from the outside meant
-                        * a hand-tuned top margin that drifted the moment the
-                        * row's height changed — and the row's height is set by
-                        * the 32px action button, not by the title.
-                        */}
-                        <div className="flex items-center justify-between gap-2 min-w-0">
-                            <div className="flex min-w-0 items-center gap-3">
-                                <span
-                                    aria-hidden
-                                    className={cn(
-                                        'w-3 h-3 rounded-full shrink-0',
-                                        statusStyle.dot,
-                                        status === 'up' && 'animate-pulse-glow text-success',
-                                        status === 'down' && 'animate-pulse-glow text-destructive'
-                                    )}
-                                />
-                                <button
-                                    type="button"
-                                    onClick={() => onOpen(monitor)}
-                                    className="min-w-0 truncate text-left font-semibold text-foreground transition-colors hover:text-primary focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/45 rounded"
-                                >
-                                    {monitor.name}
-                                </button>
-                            </div>
-                            <div className="relative z-30 flex items-center gap-2 flex-shrink-0">
-                                <DropdownMenu>
-                                    <DropdownMenuTrigger asChild>
-                                        <Button
-                                            variant="ghost"
-                                            size="icon"
-                                            className="h-8 w-8 rounded-full border border-transparent text-muted-foreground transition-colors hover:border-hairline hover:bg-secondary/60 hover:text-foreground"
-                                            aria-label={`Open actions for ${monitor.name}`}
-                                        >
-                                            <MoreVertical className="w-4 h-4" />
-                                        </Button>
-                                    </DropdownMenuTrigger>
-                                    <DropdownMenuContent
-                                        align="end"
-                                        className="w-56 rounded-xl border-hairline bg-popover/95 p-2 shadow-xl backdrop-blur"
-                                    >
-                                        <DropdownMenuLabel className="px-2 py-1">
-                                            <div className="flex items-center justify-between">
-                                                <span className="text-[11px] font-medium text-muted-foreground">
-                                                    Monitor
-                                                </span>
-                                                <span className={cn('text-[11px] font-medium', statusStyle.text)}>
-                                                    {statusStyle.label}
-                                                </span>
-                                            </div>
-                                        </DropdownMenuLabel>
-                                        <DropdownMenuSeparator />
-                                        <DropdownMenuItem onClick={() => onCheckNow(monitor)} disabled={checking}>
-                                            <RefreshCw className={cn('mr-2 w-4 h-4', checking && 'animate-spin')} />
-                                            {checking ? 'Checking...' : 'Check now'}
-                                        </DropdownMenuItem>
-                                        <DropdownMenuItem onClick={() => onTogglePause(monitor)}>
-                                            {monitor.paused ? (
-                                                <Play className="mr-2 w-4 h-4" />
-                                            ) : (
-                                                <Pause className="mr-2 w-4 h-4" />
-                                            )}
-                                            {monitor.paused ? 'Resume checks' : 'Pause checks'}
-                                        </DropdownMenuItem>
-                                        <DropdownMenuItem onClick={() => onEdit(monitor)}>
-                                            <Pencil className="mr-2 w-4 h-4" />
-                                            Edit monitor
-                                        </DropdownMenuItem>
-                                        <DropdownMenuSeparator />
-                                        <DropdownMenuItem
-                                            onClick={() => onDelete(monitor)}
-                                            className="text-destructive focus:text-destructive"
-                                        >
-                                            <Trash2 className="mr-2 w-4 h-4" />
-                                            Delete monitor
-                                        </DropdownMenuItem>
-                                    </DropdownMenuContent>
-                                </DropdownMenu>
-                            </div>
-                        </div>
-                        {/* pl-6 keeps this level with the title: dot (w-3) + gap-3. */}
-                        {monitor.open_incident_since ? (
-                            <p className="flex items-center gap-1.5 pl-6 text-xs text-destructive">
-                                <AlertTriangle className="w-3 h-3 shrink-0" />
-                                Down since {formatRelativeTime(monitor.open_incident_since)}
-                            </p>
-                        ) : expirySoon && expiry ? (
-                            <p className="flex items-center gap-1.5 pl-6 text-xs text-warning">
-                                <AlertTriangle className="w-3 h-3 shrink-0" />
-                                {expiry.kind === 'certificate' ? 'Certificate' : 'Domain'} expires in {expiry.days}d
-                            </p>
-                        ) : null}
-                    </div>
-                </div>
+        <div
+            className="pp-panel group flex h-full flex-col p-[18px]"
+            data-alert={isDown ? 'down' : status === 'degraded' ? 'warn' : undefined}
+            data-dim={monitor.paused ? 'true' : undefined}
+        >
+            <span
+                aria-hidden
+                className="pp-halo"
+                style={{ ['--halo' as string]: HALO[status], left: -80, right: 'auto', top: -100, opacity: status === 'up' ? 0.12 : 0.3 }}
+            />
 
-                {/* Target */}
-                <div className="relative z-10 flex items-center gap-2 mb-4 mt-1 min-w-0">
+            {/* Header */}
+            <div className="flex items-start gap-3">
+                <StatusDot tone={DOTS[status]} className="mt-[7px]" />
+                <div className="min-w-0 flex-1">
+                    <button
+                        type="button"
+                        onClick={() => onOpen(monitor)}
+                        className="block max-w-full truncate rounded-sm text-left text-[15px] font-semibold leading-5 tracking-[-0.015em] text-foreground transition-colors hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    >
+                        {monitor.name}
+                    </button>
                     <Tooltip>
                         <TooltipTrigger asChild>
-                            <p className="min-w-0 flex-1 truncate font-mono text-xs text-muted-foreground">
+                            <p className="mt-0.5 truncate font-mono text-[12px] leading-4 text-muted-foreground">
                                 {monitor.target}
                             </p>
                         </TooltipTrigger>
                         <TooltipContent>{monitor.target}</TooltipContent>
                     </Tooltip>
-                    {/*
-                    * Only agent-run monitors are badged. Server vantage is the
-                    * default and marking it too would put a label on every card
-                    * to say nothing.
-                    */}
+                </div>
+                <div className="flex shrink-0 items-center gap-1">
+                    <Tooltip>
+                        <TooltipTrigger asChild>
+                            <span className="cursor-default">
+                                <KindChip className={kindStyle.text}>{KIND_TAGS[monitor.kind]}</KindChip>
+                            </span>
+                        </TooltipTrigger>
+                        <TooltipContent>{MONITOR_KIND_LABELS[monitor.kind]}</TooltipContent>
+                    </Tooltip>
+                    <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                            <Button
+                                variant="ghost"
+                                size="icon"
+                                className="-mr-2 h-7 w-7 text-muted-foreground opacity-70 transition-opacity hover:text-foreground group-hover:opacity-100 data-[state=open]:opacity-100 md:h-7 md:w-7"
+                                aria-label={`Open actions for ${monitor.name}`}
+                            >
+                                <MoreVertical className="h-4 w-4" />
+                            </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end" className="w-52">
+                            <DropdownMenuLabel className="px-2 py-1">
+                                <div className="flex items-center justify-between">
+                                    <span className="text-[11px] font-medium text-muted-foreground">Monitor</span>
+                                    <span className={cn('text-[11px] font-medium', statusStyle.text)}>
+                                        {statusStyle.label}
+                                    </span>
+                                </div>
+                            </DropdownMenuLabel>
+                            <DropdownMenuSeparator />
+                            <DropdownMenuItem onClick={() => onCheckNow(monitor)} disabled={checking}>
+                                <RefreshCw className={cn('mr-2 h-4 w-4', checking && 'animate-spin')} />
+                                {checking ? 'Checking...' : 'Check now'}
+                            </DropdownMenuItem>
+                            <DropdownMenuItem onClick={() => onTogglePause(monitor)}>
+                                {monitor.paused ? <Play className="mr-2 h-4 w-4" /> : <Pause className="mr-2 h-4 w-4" />}
+                                {monitor.paused ? 'Resume checks' : 'Pause checks'}
+                            </DropdownMenuItem>
+                            <DropdownMenuItem onClick={() => onEdit(monitor)}>
+                                <Pencil className="mr-2 h-4 w-4" />
+                                Edit monitor
+                            </DropdownMenuItem>
+                            <DropdownMenuSeparator />
+                            <DropdownMenuItem
+                                onClick={() => onDelete(monitor)}
+                                className="text-destructive focus:text-destructive"
+                            >
+                                <Trash2 className="mr-2 h-4 w-4" />
+                                Delete monitor
+                            </DropdownMenuItem>
+                        </DropdownMenuContent>
+                    </DropdownMenu>
+                </div>
+            </div>
+
+            {/* The figures. */}
+            <div className="mt-4 flex items-end gap-6">
+                <Tooltip>
+                    <TooltipTrigger asChild>
+                        <div className="cursor-default">
+                            <Figure
+                                value={uptimeValue}
+                                unit={uptimeUnit}
+                                className={cn('text-[30px] leading-8', uptimeTone)}
+                            />
+                            <div className="mt-1 text-[12px] text-muted-foreground">uptime · 24h</div>
+                        </div>
+                    </TooltipTrigger>
+                    <TooltipContent>
+                        {monitor.window_24h.checks} check{monitor.window_24h.checks === 1 ? '' : 's'} in 24h · {monitor.window_24h.down_checks} failed
+                    </TooltipContent>
+                </Tooltip>
+                <Tooltip>
+                    <TooltipTrigger asChild>
+                        <div className="cursor-default">
+                            <Figure value={latencyValue} unit={latencyUnit} className={cn('text-[30px] leading-8', latencyTone)} />
+                            <div className="mt-1 text-[12px] text-muted-foreground">latency</div>
+                        </div>
+                    </TooltipTrigger>
+                    <TooltipContent>
+                        Last {formatLatency(monitor.last_latency_ms)} · degraded above {formatLatency(monitor.degraded_ms)}
+                    </TooltipContent>
+                </Tooltip>
+                {expiry ? (
+                    <Tooltip>
+                        <TooltipTrigger asChild>
+                            <div className="ml-auto cursor-default text-right">
+                                <Figure
+                                    value={expiry.days < 0 ? 'lapsed' : expiry.days}
+                                    unit={expiry.days < 0 ? undefined : 'days'}
+                                    className={cn('justify-end text-[20px] leading-8', expiry.days <= 7 ? 'text-destructive' : expirySoon ? 'text-warning' : 'text-foreground')}
+                                />
+                                <div className="mt-1 text-[12px] text-muted-foreground">
+                                    {expiry.kind === 'certificate' ? 'cert expires' : 'domain expires'}
+                                </div>
+                            </div>
+                        </TooltipTrigger>
+                        <TooltipContent>
+                            {expiry.kind === 'certificate' ? 'Certificate' : 'Registration'} valid until {formatDate(expiry.at)}
+                        </TooltipContent>
+                    </Tooltip>
+                ) : (
+                    <Tooltip>
+                        <TooltipTrigger asChild>
+                            <div className="ml-auto cursor-default text-right">
+                                <Figure value={uptime30Value} unit={uptime30Unit} className="justify-end text-[20px] leading-8 text-foreground" />
+                                <div className="mt-1 text-[12px] text-muted-foreground">30 days</div>
+                            </div>
+                        </TooltipTrigger>
+                        <TooltipContent>
+                            7d {formatUptime(monitor.window_7d.uptime_pct)} · 30d {formatUptime(monitor.window_30d.uptime_pct)} · {monitor.window_30d.checks} checks
+                        </TooltipContent>
+                    </Tooltip>
+                )}
+            </div>
+
+            {/* History. */}
+            <HistoryChart
+                daily={monitor.daily}
+                tone={CHART_TONES[status]}
+                degradedMs={monitor.degraded_ms}
+                className="mt-auto pt-4"
+            />
+
+            {/* Footer: the incident, or the last word from the probe, and where it
+                was checked from. Only agent-run monitors name a vantage. */}
+            <div className="mt-3.5 flex items-center justify-between gap-3 text-[12px] leading-4">
+                <span
+                    className={cn(
+                        'min-w-0 truncate first-letter:uppercase',
+                        monitor.open_incident_since || isDown
+                            ? 'text-destructive'
+                            : status === 'degraded' || (expirySoon && expiry)
+                                ? 'text-warning'
+                                : 'text-muted-foreground',
+                    )}
+                >
+                    {footnote}
+                </span>
+                <span className="flex shrink-0 items-center gap-1.5 text-muted-foreground">
+                    {plottable ? (
+                        <Tooltip>
+                            <TooltipTrigger asChild>
+                                <button
+                                    type="button"
+                                    onClick={() => onOpen(monitor)}
+                                    className="rounded-sm transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                                    aria-label={`Show ${targetLocation || monitor.name} on a map`}
+                                >
+                                    {targetFlag || '🌐'}
+                                </button>
+                            </TooltipTrigger>
+                            <TooltipContent>
+                                Target resolves to {targetLocation || 'an unknown location'}
+                                {monitor.location?.asn_org ? <><br />Network: {monitor.location.asn_org}</> : null}
+                                {monitor.location?.ip ? <><br />Address: {monitor.location.ip}</> : null}
+                            </TooltipContent>
+                        </Tooltip>
+                    ) : null}
                     {monitor.node_id ? (
                         <Tooltip>
                             <TooltipTrigger asChild>
-                                <span className="flex max-w-[9rem] items-center gap-1.5 whitespace-nowrap rounded bg-secondary px-2 py-1 text-xs text-muted-foreground">
-                                    <HardDrive className="w-3 h-3 shrink-0" />
-                                    <span className="truncate">{monitor.node_name ?? 'agent'}</span>
-                                </span>
+                                <span className="max-w-[10rem] truncate">via {monitor.node_name ?? 'agent'}</span>
                             </TooltipTrigger>
                             <TooltipContent>
-                                Checked from {monitor.node_name ?? 'an agent'}
+                                Checked from {monitor.node_name ?? 'an agent'} every {formatInterval(monitor.interval_secs)}
                                 {monitor.agent_offline_is_outage
                                     ? ' — reported down while that agent is offline'
                                     : ' — recorded as unknown while that agent is offline'}
                             </TooltipContent>
                         </Tooltip>
-                    ) : null}
-                    {/* Carries the kind's own colour and icon: it sits beside the
-                        agent badge, and two identical grey chips read as one. */}
-                    <span
-                        className={cn(
-                            'flex items-center gap-1.5 whitespace-nowrap rounded border px-2 py-1 text-xs font-medium',
-                            kindStyle.chip
-                        )}
-                    >
-                        <KindIcon className="w-3.5 h-3.5 shrink-0" />
-                        {MONITOR_KIND_LABELS[monitor.kind]}
-                    </span>
-                </div>
-
-                {/* Primary stats */}
-                <div className="relative z-10 grid grid-cols-2 gap-3 mb-4">
-                    <Tooltip>
-                        <TooltipTrigger asChild>
-                            <div className="space-y-1">
-                                <div className="flex items-center justify-between text-xs">
-                                    <span className="flex items-center gap-1.5 text-muted-foreground">
-                                        <Activity className="w-4 h-4" />
-                                        Uptime 24h
-                                    </span>
-                                    <span
-                                        className={cn(
-                                            'font-mono font-medium',
-                                            uptime24h === null
-                                                ? 'text-muted-foreground'
-                                                : uptime24h === 100
-                                                    ? 'text-success'
-                                                    : uptime24h >= 99
-                                                        ? 'text-warning'
-                                                        : 'text-destructive'
-                                        )}
-                                    >
-                                        {formatUptime(uptime24h)}
-                                    </span>
-                                </div>
-                                <div className="h-1.5 overflow-hidden rounded-full bg-secondary">
-                                    <div
-                                        className={cn(
-                                            'h-full rounded-full transition-all duration-500',
-                                            uptime24h === null
-                                                ? 'bg-muted-foreground/40'
-                                                : uptime24h === 100
-                                                    ? 'bg-success'
-                                                    : uptime24h >= 99
-                                                        ? 'bg-warning'
-                                                        : 'bg-destructive'
-                                        )}
-                                        style={{ width: `${uptime24h ?? 0}%` }}
-                                    />
-                                </div>
-                            </div>
-                        </TooltipTrigger>
-                        <TooltipContent>
-                            {monitor.window_24h.checks} check{monitor.window_24h.checks === 1 ? '' : 's'} in 24h ·{' '}
-                            {monitor.window_24h.down_checks} failed
-                        </TooltipContent>
-                    </Tooltip>
-
-                    <Tooltip>
-                        <TooltipTrigger asChild>
-                            <div className="space-y-1">
-                                <div className="flex items-center justify-between text-xs">
-                                    <span className="flex items-center gap-1.5 text-muted-foreground">
-                                        <Gauge className="w-4 h-4" />
-                                        Latency
-                                    </span>
-                                    <span className={cn('font-mono font-medium', latencyTone)}>
-                                        {formatLatency(latency)}
-                                    </span>
-                                </div>
-                                <div className="h-1.5 overflow-hidden rounded-full bg-secondary">
-                                    <div
-                                        className={cn('h-full rounded-full transition-all duration-500', latencyBar)}
-                                        style={{ width: `${latencyPercent}%` }}
-                                    />
-                                </div>
-                            </div>
-                        </TooltipTrigger>
-                        <TooltipContent>
-                            Last {formatLatency(monitor.last_latency_ms)} · degraded above{' '}
-                            {formatLatency(monitor.degraded_ms)}
-                        </TooltipContent>
-                    </Tooltip>
-                </div>
-
-                {/* Extended stats */}
-                <div className="relative z-10 grid grid-cols-1 min-[450px]:grid-cols-2 gap-x-4 gap-y-0.5 mb-3 text-xs">
-                    <Tooltip>
-                        <TooltipTrigger asChild>
-                            <div className="flex items-center gap-2 px-1 py-1">
-                                <Clock className="w-3.5 h-3.5 shrink-0 text-info/80" />
-                                <span className="text-muted-foreground">Checked</span>
-                                <span className="ml-auto font-mono text-foreground">
-                                    {formatRelativeTime(monitor.last_checked_at)}
-                                </span>
-                            </div>
-                        </TooltipTrigger>
-                        <TooltipContent>
-                            {monitor.last_checked_at
-                                ? new Date(monitor.last_checked_at).toLocaleString()
-                                : 'Not checked yet'}
-                        </TooltipContent>
-                    </Tooltip>
-                    <div className="flex items-center gap-2 px-1 py-1">
-                        <Timer className="w-3.5 h-3.5 shrink-0 text-accent/80" />
-                        <span className="text-muted-foreground">Every</span>
-                        <span className="ml-auto font-mono text-foreground">
-                            {formatInterval(monitor.interval_secs)}
-                        </span>
-                    </div>
-                    <Tooltip>
-                        <TooltipTrigger asChild>
-                            <div className="flex items-center gap-2 px-1 py-1">
-                                <Activity className="w-3.5 h-3.5 shrink-0 text-violet/80" />
-                                <span className="text-muted-foreground">30d</span>
-                                <span className="ml-auto font-mono text-foreground">
-                                    {formatUptime(monitor.window_30d.uptime_pct)}
-                                </span>
-                            </div>
-                        </TooltipTrigger>
-                        <TooltipContent>
-                            7d {formatUptime(monitor.window_7d.uptime_pct)} · 30d{' '}
-                            {formatUptime(monitor.window_30d.uptime_pct)}
-                        </TooltipContent>
-                    </Tooltip>
-                    <Tooltip>
-                        <TooltipTrigger asChild>
-                            <div className="flex items-center gap-2 px-1 py-1">
-                                <CalendarClock
-                                    className={cn(
-                                        'w-3.5 h-3.5 shrink-0',
-                                        expirySoon ? 'text-warning' : 'text-warning/80'
-                                    )}
-                                />
-                                <span className="text-muted-foreground">Expires</span>
-                                <span
-                                    className={cn(
-                                        'ml-auto font-mono',
-                                        expirySoon ? 'text-warning' : 'text-foreground'
-                                    )}
-                                >
-                                    {expiry ? `${expiry.days}d` : '—'}
-                                </span>
-                            </div>
-                        </TooltipTrigger>
-                        <TooltipContent>
-                            {expiry
-                                ? `${expiry.kind === 'certificate' ? 'Certificate' : 'Registration'} valid until ${formatDate(expiry.at)}`
-                                : 'This monitor kind does not track an expiry date'}
-                        </TooltipContent>
-                    </Tooltip>
-                </div>
-
-                {/* Where the target resolves to. Opens the monitor's detail
-                    dialog, which carries the interactive map — same click target
-                    as the monitor name, so the card has one way in. */}
-                {plottable ? (
-                    <Tooltip>
-                        <TooltipTrigger asChild>
-                            <LocationStrip
-                                location={monitor.location}
-                                active={status === 'up' || status === 'degraded'}
-                                subject={`${monitor.name} target`}
-                                onClick={() => onOpen(monitor)}
-                                className="mb-3"
-                            />
-                        </TooltipTrigger>
-                        <TooltipContent>
-                            Target resolves to {targetLocation || 'an unknown location'}
-                            {monitor.location?.asn_org ? <><br />Network: {monitor.location.asn_org}</> : null}
-                            {monitor.location?.ip ? <><br />Address: {monitor.location.ip}</> : null}
-                        </TooltipContent>
-                    </Tooltip>
-                ) : null}
-
-                <div className="relative z-10 flex items-center justify-between text-xs text-muted-foreground px-1 mb-4 pt-3 border-t border-hairline">
-                    <span className="truncate text-muted-foreground/60 first-letter:uppercase">
-                        {monitor.last_error ?? (monitor.last_checked_at ? 'No errors reported' : 'Awaiting first check')}
-                    </span>
-                    <span className={cn('ml-2 shrink-0 font-medium', statusStyle.text)}>{statusStyle.label}</span>
-                </div>
-
-                {/* 30-day history */}
-                <div className="relative z-10 mt-auto">
-                    <div className="mb-2 flex items-center justify-between">
-                        {/*
-                        * Both labels are deliberately terse, so each carries
-                        * its own report on hover rather than being widened.
-                        */}
-                        <Tooltip>
-                            <TooltipTrigger asChild>
-                                <span className="cursor-help text-[11px] font-medium text-muted-foreground">
-                                    Last 30 days
-                                </span>
-                            </TooltipTrigger>
-                            <TooltipContent>
-                                <span className="font-medium">Last 30 days</span>
-                                <br />
-                                One bar per day, coloured by that day&apos;s worst result.
-                                <br />
-                                {formatUptime(monitor.window_30d.uptime_pct)} up
-                                {monitor.window_30d.avg_latency_ms !== null
-                                    ? ` · ${formatLatency(monitor.window_30d.avg_latency_ms)} avg`
-                                    : ''}
-                                <br />
-                                Checked every {formatInterval(monitor.interval_secs)}
-                                {monitor.node_name ? ` from ${monitor.node_name}` : ''}
-                            </TooltipContent>
-                        </Tooltip>
-
-                        <Tooltip>
-                            <TooltipTrigger asChild>
-                                <span className="cursor-help font-mono text-[11px] text-muted-foreground/70">
-                                    {monitor.window_30d.checks} checks
-                                </span>
-                            </TooltipTrigger>
-                            <TooltipContent>
-                                <span className="font-medium">Checks in the last 30 days</span>
-                                <br />
-                                {monitor.window_30d.checks} run
-                                {monitor.window_30d.down_checks > 0
-                                    ? ` · ${monitor.window_30d.down_checks} failed`
-                                    : ' · none failed'}
-                                {monitor.window_30d.unknown_checks > 0
-                                    ? ` · ${monitor.window_30d.unknown_checks} did not complete`
-                                    : ''}
-                                <br />
-                                24h: {formatUptime(monitor.window_24h.uptime_pct)} up
-                                {' · '}7d: {formatUptime(monitor.window_7d.uptime_pct)} up
-                                <br />
-                                Last checked {formatRelativeTime(monitor.last_checked_at)}
-                            </TooltipContent>
-                        </Tooltip>
-                    </div>
-                    <UptimeStrip daily={monitor.daily} />
-                </div>
+                    ) : (
+                        <span>every {formatInterval(monitor.interval_secs)}</span>
+                    )}
+                </span>
             </div>
         </div>
     );
+}
+
+const HALO: Record<MonitorStatus, string> = {
+    up: 'hsl(var(--success))',
+    degraded: 'hsl(var(--warning))',
+    down: 'hsl(var(--destructive))',
+    unknown: 'transparent',
+    paused: 'transparent',
+};
+
+const DOTS: Record<MonitorStatus, StatusTone> = {
+    up: 'ok',
+    degraded: 'warn',
+    down: 'bad',
+    unknown: 'idle',
+    paused: 'paused',
+};
+
+const CHART_TONES: Record<MonitorStatus, ChartTone> = {
+    up: 'ok',
+    degraded: 'warn',
+    down: 'bad',
+    unknown: 'idle',
+    paused: 'idle',
+};
+
+/** Short mono tags for the header; the full name is on hover. */
+const KIND_TAGS: Record<MonitorKind, string> = {
+    http: 'HTTP',
+    ssl: 'TLS',
+    domain: 'Domain',
+};
+
+function splitPercent(formatted: string): [string, string | undefined] {
+    return formatted.endsWith('%') ? [formatted.slice(0, -1), '%'] : [formatted, undefined];
+}
+
+function splitLatency(ms: number | null): [string, string | undefined] {
+    if (ms === null) return ['—', undefined];
+    if (ms < 1000) return [String(Math.round(ms)), 'ms'];
+    return [(ms / 1000).toFixed(2), 's'];
 }
