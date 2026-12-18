@@ -7,7 +7,7 @@ export const dynamic = 'force-dynamic';
 
 const PLATFORMS = new Set(['macos', 'windows', 'linux', 'ios', 'android']);
 
-/** Trimmed to the column limits in migrations/003-notifications.ts. */
+/** Trimmed to the column limits in phirepass-migrations/migrations/003-notifications.sql. */
 function clean(value: unknown, max: number): string | null {
     if (typeof value !== 'string') return null;
     const trimmed = value.trim();

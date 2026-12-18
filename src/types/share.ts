@@ -2,7 +2,7 @@
  * Sharing a node, as the browser sees it.
  *
  * Wire shapes only — the table is in
- * `src/app/lib/migrations/005-node-shares.ts`, the rules are in
+ * `phirepass-migrations/migrations/005-node-shares.sql`, the rules are in
  * `src/app/lib/node-share.ts`, and who may read a shared node is the `OR` in
  * `src/app/lib/scope.ts`. Nothing here is a fixture: every field is served by
  * `/api/nodes/[nodeId]/shares`.

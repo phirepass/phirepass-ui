@@ -113,11 +113,11 @@ export async function getOrgSummary(session: Session): Promise<OrgSummary> {
  * One query rather than two plus a merge in JavaScript, because the page sorts,
  * filters and pages across both kinds and a client-side union would have to
  * re-derive that ordering anyway. The counts are lateral subqueries against the
- * indexes added in `migrations/001-organizations.ts`, so the cost is per row on the page
+ * indexes added in `phirepass-migrations/migrations/001-organizations.sql`, so the cost is per row on the page
  * rather than a scan.
  *
  * `mfa_enabled` reads `user_mfa`, which lives in a schema applied by hand
- * (`migrations/004-mfa.ts`) and may genuinely not exist. `to_regclass` guards it
+ * (`phirepass-migrations/migrations/004-mfa.sql`) and may genuinely not exist. `to_regclass` guards it
  * inside SQL so a database without 2FA still lists members, reporting everyone
  * as unenrolled — which is the truth there.
  */

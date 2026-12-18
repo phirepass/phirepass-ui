@@ -1,9 +1,9 @@
 /**
  * Read-only diagnostics for the organisation schema.
  *
- * **This script does not apply anything.** The app owns its schema and migrates
- * the database at startup (src/app/lib/migrate.ts, called from
- * src/instrumentation.ts), so applying it from here as well would be a second
+ * **This script does not apply anything.** The schema lives in the
+ * phirepass-migrations repo and is applied once per deploy by its `migrate`
+ * service (phirepass-env: `make up`), so applying it from here as well would be a second
  * writer racing the first. What is left is the two questions that are worth
  * asking from outside a running app.
  *
@@ -98,7 +98,7 @@ if (mode === '--check') {
     if (ledger?.rows?.length) {
         console.table(ledger.rows);
     } else {
-        console.log('schema_migrations: (absent or empty — the app has not run against this database)');
+        console.log('schema_migrations: (absent or empty — migrate has not run against this database)');
     }
 
     // Only meaningful once the columns exist; before that the query itself
@@ -106,12 +106,12 @@ if (mode === '--check') {
     if (columns.rowCount > 0) {
         console.table([await unclaimed()]);
     } else {
-        console.log('nothing to count yet — the app has not migrated this database');
+        console.log('nothing to count yet — migrate has not run against this database');
     }
 } else if (mode === '--apply') {
-    console.error('--apply is gone: the app migrates the database when it starts.');
-    console.error('Start (or restart) phirepass-ui against this DATABASE_URL instead,');
-    console.error('then re-run --verify. See src/app/lib/migrate.ts.');
+    console.error('--apply is gone: the schema is applied by phirepass-migrations.');
+    console.error('Run its migrate image against this DATABASE_URL (phirepass-env: make migrate),');
+    console.error('then re-run --verify.');
     process.exitCode = 2;
 } else if (mode === '--verify') {
     const counts = await unclaimed();

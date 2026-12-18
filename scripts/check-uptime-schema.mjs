@@ -1,10 +1,9 @@
 /**
  * Read-only diagnostics for the uptime schema and its pg_cron jobs.
  *
- * **This script applies nothing.** The app owns its schema and migrates the
- * database at startup (src/app/lib/migrations/002-uptime.ts, run from
- * src/instrumentation.ts), so applying from here as well would be a second
- * writer racing the first.
+ * **This script applies nothing.** The schema is phirepass-migrations'
+ * migrations/002-uptime.sql, applied once per deploy by its `migrate` service,
+ * so applying from here as well would be a second writer racing it.
  *
  * Reuses the same connection shape as
  * src/app/lib/db.ts (pg + PGSSLROOTCERT) so TLS is handled exactly as the app
@@ -105,9 +104,9 @@ if (mode === '--check') {
         })));
     }
 } else if (mode === '--apply') {
-    console.error('--apply is gone: the app migrates the database when it starts.');
-    console.error('Restart phirepass-ui against this DATABASE_URL instead.');
-    console.error('See src/app/lib/migrations/002-uptime.ts.');
+    console.error('--apply is gone: the schema is applied by phirepass-migrations.');
+    console.error('Run its migrate image against this DATABASE_URL (phirepass-env: make migrate).');
+    console.error('See migrations/002-uptime.sql there.');
     process.exitCode = 2;
 } else {
     console.error(`unknown mode: ${mode}`);

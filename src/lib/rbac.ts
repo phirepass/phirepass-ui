@@ -18,7 +18,7 @@
  *   shown affordances that will fail; the server check is what makes it true.
  *
  * The role names here are also the `CHECK` constraint on
- * `organization_members.role` (`migrations/001-organizations.ts`), so a role
+ * `organization_members.role` (`phirepass-migrations/migrations/001-organizations.sql`), so a role
  * this file does not know cannot be written, and `can()` never has to answer for
  * a value outside its own table.
  */
