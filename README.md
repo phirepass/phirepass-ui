@@ -121,11 +121,10 @@ succeeded.
 
 ### Schema and rollout
 
-**The app applies its own schema.** There is nothing to run: starting
-`phirepass-ui` against a database brings it up to what this build expects. See
-*Schema migrations* below.
+**The schema is applied by the deploy, not by hand.** See *Schema migrations*
+below.
 
-The migration is `src/app/lib/migrations/001-organizations.ts` — three tables
+The migration is `migrations/001-organizations.sql` in `phirepass-migrations` — three tables
 (`organizations`, `organization_members`, `organization_invitations`), `org_id`
 on `nodes`/`pat_tokens`/`monitors`, `users.primary_org_id`, and a re-runnable
 backfill that gives every existing account a personal organisation with
@@ -154,63 +153,33 @@ presenter's actual colleagues beside a sample fleet.
 
 ## Schema migrations
 
-**The app owns its schema and applies it at startup.** There is no migration
-tool here and nothing to run by hand: `src/instrumentation.ts` calls
-`bootstrapSchema()` once per server instance, before the first request is
-served, and every migration in `src/app/lib/migrations/` is applied. Deploying
-is migrating.
+**The schema lives in [`phirepass-migrations`](https://github.com/phirepass/phirepass-migrations),
+not here.** It is plain `.sql` files, applied by that repo's
+`dimitrmok/phirepass-migrate` image. In production, `phirepass-env` runs the image once
+per deploy as a `migrate` service. `make up` runs it on its own first and starts
+the stack only if it succeeds; `ui`, `courier` and `server` also wait for it to
+exit 0. There is nothing to run by hand, and this app no longer migrates at
+startup.
 
-```
-src/app/lib/migrations/index.ts    the ordered list — append only
-src/app/lib/migrations/001-*.ts    one migration: an id, a description, the SQL
-src/app/lib/migrate.ts             the runner
-src/instrumentation.ts             the startup hook Next calls
-```
+A change that needs a new table or column therefore goes in two places:
 
-Four properties, each of them a way this otherwise goes wrong:
+1. **The migration**, as a PR to `phirepass-migrations`, which releases a new image
+   version.
+2. **The deploy**: bump the `migrate` image in `phirepass-env`, in the same deploy
+   as, or before, the `phirepass-ui` release that reads the new schema.
 
-- **Every migration is re-runnable, and runs on every boot.** Not "once, then
-  recorded as done" — a database restored from an old dump, or one that missed a
-  deploy, repairs itself by being started against. `schema_migrations` records
-  when each id first appeared and how many times it has run; it is a log, not a
-  gate.
-- **One instance at a time.** A Postgres advisory lock serialises concurrent
-  boots. This is not belt-and-braces: `CREATE TABLE IF NOT EXISTS` is **not**
-  concurrency-safe — two instances running it at the same moment race on the row
-  type Postgres creates alongside the table, and the loser gets
-  `duplicate key value violates unique constraint "pg_type_typname_nsp_index"`.
-  Five instances started together reproduce it every time.
-- **All or nothing, per migration.** Postgres DDL is transactional, so a failure
-  part-way leaves the database as it was. Each migration gets its own
-  transaction, and the run stops at the first failure rather than applying a
-  later change against a database that did not get the earlier one.
-- **A failure does not stop the app booting.** A dashboard that refuses to start
-  because Postgres had a bad minute is worse than one that starts and errors on
-  the routes that need it. It is logged loudly, and the next restart tries again.
+The rules every migration follows are in that repo's README. In short: each one is
+re-runnable and runs on every deploy; an advisory lock serialises runners; each runs in
+its own transaction; and the run stops at the first failure, which keeps the services
+from starting. Tests that check what a migration does to existing data live there
+too (`tests/*.db.test.ts`).
 
-The SQL lives in a TypeScript module rather than a `.sql` file read at runtime,
-because the standalone build only ships what it can trace through imports — a
-file read from disk exists in development and is missing in the container. The
-one consequence: a template literal cannot contain a backtick, so SQL comments
-use plain identifiers and the prose that wants formatting goes in the doc comment
-above.
+Until a deploy's `migrate` has run, the code must cope with the schema a step
+behind, as it always has: a route that reads a newer table treats its absence as
+"nothing there" rather than failing (see the monitor counts on `/api/nodes`).
 
-**Everything is migrated this way.** There is no `docs/` directory any more —
-the base tables, organisations, uptime, notifications, MFA and node sharing are
-all migrations. Sharing is two of them, and the split is the ordinary shape of
-this: `005-node-shares` created the table, and `006-share-scope` added
-`services` and `expires_at` to it with `ADD COLUMN IF NOT EXISTS` and a default
-that makes every existing row mean what it meant the day before — every service,
-no expiry. The `pg_cron` statements the uptime schema needs are the one thing
-that had to change on the way in: `CREATE EXTENSION` and `cron.schedule` require
-privileges the application role may not hold, and a hard failure would be an
-error on every restart of a healthy deployment. They are wrapped in a guard that
-raises a notice and carries on, and the tables are created either way — neither
-job enforces anything a reader depends on. Scheduling is unschedule-then-schedule
-so a restart installs the current definition rather than layering on it.
-
-The scripts under `scripts/` are read-only diagnostics now. They tell you what a
-database holds; they no longer apply anything.
+The scripts under `scripts/` are read-only diagnostics. They tell you what a
+database holds; they apply nothing.
 
 ## Monitoring
 
@@ -258,7 +227,7 @@ minute and cannot honour anything shorter.
 ### Storage and scheduling
 
 Tables are `monitors`, `monitor_checks`, `monitor_incidents` — see
-`src/app/lib/migrations/002-uptime.ts`, applied when the app starts. To see what
+`migrations/002-uptime.sql` in `phirepass-migrations`, applied on deploy. To see what
 a database currently holds, including the scheduled jobs:
 
 ```bash
@@ -307,8 +276,8 @@ and both halves are configured on `/dashboard/notifications`.
 | Dies by itself | Yes — the push service disowns it, and we prune | No — a dead URL keeps failing until removed |
 
 Tables are `notification_subscriptions`, `notification_webhooks` and
-`notification_preferences` — see `src/app/lib/migrations/003-notifications.ts`,
-applied when the app starts, like every other schema here:
+`notification_preferences` — see `migrations/003-notifications.sql` in
+`phirepass-migrations`, applied on deploy like every other schema here:
 
 ```bash
 node scripts/check-notifications-schema.mjs --check
@@ -463,12 +432,13 @@ dictionary to slow down, and a fast digest buys an indexed single-query lookup
 instead of ten stretched verifications per attempt.
 
 The two tables are `user_mfa` and `user_mfa_recovery_codes`, in
-`src/app/lib/migrations/004-mfa.ts`, applied when the app starts.
+`migrations/004-mfa.sql` in `phirepass-migrations`, applied on deploy.
 
 They were created by the app itself at startup for the release that introduced
 2FA, so that deploy could not land on a database a step behind it; that
-bootstrap was then removed and the DDL moved to a file applied by hand. It is
-back where it started, and this time it stays — see *Schema migrations*.
+bootstrap was then removed and the DDL moved to a file applied by hand. It came
+back into the app at startup, and now lives with every other migration — see
+*Schema migrations*.
 
 ## Demo mode
 

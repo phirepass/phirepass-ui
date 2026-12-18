@@ -2,7 +2,7 @@
  * The organisation, as the browser sees it.
  *
  * Wire shapes only — the tables behind them are in
- * `src/app/lib/migrations/001-organizations.ts` and the rules about who may do
+ * `phirepass-migrations/migrations/001-organizations.sql` and the rules about who may do
  * what are in `src/lib/rbac.ts`. Nothing here is a fixture: every field is
  * served by a route under `/api/org`.
  */

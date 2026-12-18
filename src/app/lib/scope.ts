@@ -60,7 +60,7 @@ export type ScopeStyle =
  *
  * - the row is in the caller's organisation — **or** it is an unclaimed row they
  *   own, which is the rollout tolerance described in
- *   `migrations/001-organizations.ts`; that arm comes out with the NOT NULL
+ *   `phirepass-migrations/migrations/001-organizations.sql`; that arm comes out with the NOT NULL
  *   entry in `MIGRATION.md` — **and**
  * - either they may read everything in the organisation, or the row is theirs.
  *

@@ -96,7 +96,7 @@ export function authzErrorStatus(error: unknown): { status: number; body: { erro
  * Turn a username or email into something that satisfies the `slug` CHECK on
  * `organizations`: lowercase, `[a-z0-9-]`, starting on an alphanumeric.
  *
- * Mirrors the backfill in `migrations/001-organizations.ts` — the same account should get
+ * Mirrors the backfill in `phirepass-migrations/migrations/001-organizations.sql` — the same account should get
  * the same slug whichever of the two reaches it first.
  */
 export function slugCandidate(seed: string, fallbackId: string): string {

@@ -675,10 +675,10 @@ export async function GET(req: Request) {
         // node_id run from the server fleet rather than an agent, so they belong
         // to no node and are excluded.
         //
-        // Non-fatal by design: `monitors` arrives with the startup migration
-        // (src/app/lib/migrations/002-uptime.ts), and a database the app has not
-        // yet migrated must still be able to list nodes. On failure the counts
-        // are simply absent.
+        // Non-fatal by design: `monitors` arrives with a migration
+        // (phirepass-migrations/migrations/002-uptime.sql), and a database
+        // that has not had it yet must still be able to list nodes. On failure
+        // the counts are simply absent.
         let monitorCountByNode = new Map<string, number>();
         let monitorCountsAvailable = true;
         try {
