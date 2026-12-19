@@ -18,7 +18,6 @@ import {
     Lock,
     MonitorPlay,
     MoreVertical,
-    SlidersHorizontal,
     Pencil,
     Plus,
     Terminal,
@@ -444,12 +443,6 @@ export function NodeCard({
                                     <Info className="mr-2 h-4 w-4" />
                                     View details
                                 </DropdownMenuItem>
-                                {showLanTabs ? (
-                                    <DropdownMenuItem onClick={() => openDetails('features')}>
-                                        <SlidersHorizontal className="mr-2 h-4 w-4" />
-                                        Features
-                                    </DropdownMenuItem>
-                                ) : null}
                                 <DropdownMenuItem onClick={() => onViewNodeId?.(node)}>
                                     <Globe className="mr-2 h-4 w-4" />
                                     View node ID

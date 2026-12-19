@@ -2,62 +2,66 @@ import type { ReactNode } from 'react';
 import { cn } from '@/lib/utils';
 import { DISK_DANGER_PERCENT, DISK_WARN_PERCENT } from '../disk-display';
 
-/** Percent → status colour. */
-function meterTone(percent: number) {
-    if (percent >= DISK_DANGER_PERCENT) return { bar: 'bg-destructive', text: 'text-destructive' };
-    if (percent >= DISK_WARN_PERCENT) return { bar: 'bg-warning', text: 'text-warning' };
-    return { bar: 'bg-accent', text: 'text-foreground' };
+/*
+ * The popup's building blocks, drawn with the `nd-*` classes in index.css:
+ * a small label over an inset grouped list of hairline rows.
+ */
+
+/** The small grey label above a list. */
+export function ListLabel({ children, className }: { children: ReactNode; className?: string }) {
+    return <h4 className={cn('nd-lbl', className)}>{children}</h4>;
 }
 
-/** A titled block of the popup. */
-export function DetailSection({ title, children, className }: { title: string; children: ReactNode; className?: string }) {
+/** An inset grouped list. Its children are `ListRow`s, `Meter`s or `Why`s. */
+export function List({ children, className, as: Tag = 'dl' }: { children: ReactNode; className?: string; as?: 'dl' | 'div' }) {
+    return <Tag className={cn('nd-list', className)}>{children}</Tag>;
+}
+
+/** A label on the left, its value on the right. */
+export function ListRow({ label, value, mono = false, title }: { label: ReactNode; value: ReactNode; mono?: boolean; title?: string }) {
     return (
-        <section className={className}>
-            <h4 className="mb-2 text-[13px] font-semibold text-foreground">{title}</h4>
-            {children}
-        </section>
+        <div className="nd-li">
+            <dt>{label}</dt>
+            <dd className={cn(mono && 'nd-mono')} title={title}>{value}</dd>
+        </div>
     );
 }
 
-export function DetailMeter({ label, value, detail, tone }: { label: string; value: number; detail: string; tone?: number }) {
-    const colour = meterTone(tone ?? value);
+/** A sentence inside a list, between its rows. */
+export function Why({ children }: { children: ReactNode }) {
+    return <div className="nd-why">{children}</div>;
+}
+
+/** Percent → the bar's colour. */
+function meterTone(percent: number): string | undefined {
+    if (percent >= DISK_DANGER_PERCENT) return 'danger';
+    if (percent >= DISK_WARN_PERCENT) return 'hot';
+    return undefined;
+}
+
+/** A row with a bar under it. `tone` is the percent that colours it, when not `value`. */
+export function Meter({ label, value, detail, tone, mono = false }: { label: ReactNode; value: number; detail: ReactNode; tone?: number; mono?: boolean }) {
     return (
-        <div>
-            <div className="flex items-baseline justify-between gap-3 text-[12px]">
-                <span className="font-medium text-foreground">{label}</span>
-                <span className="truncate text-muted-foreground">{detail}</span>
+        <div className="nd-meter">
+            <div>
+                <span className={cn('min-w-0 truncate', mono && 'nd-mono')}>{label}</span>
+                <span>{detail}</span>
             </div>
-            <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-muted">
-                <div
-                    className={cn('h-full rounded-full', colour.bar)}
-                    style={{ width: `${Math.max(1, Math.min(100, value))}%` }}
-                />
+            <div className="nd-bar">
+                <i className={meterTone(tone ?? value)} style={{ width: `${Math.max(1, Math.min(100, value))}%` }} />
             </div>
         </div>
     );
 }
 
-export function DetailRow({ label, value, mono = false, title }: { label: string; value: ReactNode; mono?: boolean; title?: string }) {
-    return (
-        <div className="flex items-baseline justify-between gap-4 border-b border-hairline py-1.5 text-[12px]">
-            <dt className="shrink-0 text-muted-foreground">{label}</dt>
-            <dd className={cn('min-w-0 truncate text-right text-foreground', mono && 'font-mono')} title={title}>{value}</dd>
-        </div>
-    );
+export type ChipTone = 'ok' | 'warn' | 'vi' | 'works' | 'on' | 'off' | 'unknown' | 'unlikely';
+
+/** A pill beside a value: a version's standing, a device's Wake-on-LAN support. */
+export function Chip({ children, tone, className }: { children: ReactNode; tone?: ChipTone; className?: string }) {
+    return <span className={cn('nd-chip', tone, className)}>{children}</span>;
 }
 
-/** A small label beside a name or a value. */
-export function Chip({ children, tone, className }: { children: ReactNode; tone?: 'accent' | 'ok' | 'warn'; className?: string }) {
-    return (
-        <span className={cn(
-            'shrink-0 whitespace-nowrap rounded-full px-1.5 font-sans text-[10.5px] font-medium leading-[18px]',
-            tone === 'accent' ? 'bg-accent/15 text-accent'
-                : tone === 'ok' ? 'bg-success/15 text-success'
-                    : tone === 'warn' ? 'bg-warning/15 text-warning'
-                        : 'bg-foreground/[0.07] text-muted-foreground',
-            className,
-        )}>
-            {children}
-        </span>
-    );
+/** A small square-cornered badge beside a device's name. */
+export function Badge({ children, tone }: { children: ReactNode; tone?: 'vi' | 'warn' }) {
+    return <span className={cn('nd-bd', tone)}>{children}</span>;
 }

@@ -25,16 +25,17 @@ export const NODE_FEATURES: readonly NodeFeatureSpec[] = [
         title: 'Device discovery',
         description:
             'Finds the devices on this node’s network and watches whether they are online. '
-            + 'Every few minutes the node pokes each address on its subnet and reads who answered; '
-            + 'one node per network does it.',
+            + 'Waking them is a separate switch, below. Sends one small packet to each address on its '
+            + 'subnet every 5 minutes. No ports are scanned.',
         minAgentVersion: '0.1.387',
     },
     {
         key: LAN_WAKE,
         title: 'Wake-on-LAN',
         description:
-            'Lets this node send the magic packet that wakes a sleeping computer on its network, '
-            + 'from the Devices tab.',
+            'Lets this node send wake packets to devices on its network, so people who can configure it '
+            + 'can switch sleeping machines on. Uses the devices that discovery finds, here or on another '
+            + 'node, and any added by hand.',
         minAgentVersion: '0.1.387',
     },
 ];
@@ -87,7 +88,7 @@ export function agentVersionNote(
     const valid = (v: string | null | undefined): v is string => !!v && /\d+\.\d+\.\d+/.test(v);
     if (!valid(agent) || !valid(server)) return null;
     const order = compareAgentVersions(agent, server);
-    if (order === 0) return { tone: 'ok', text: 'Same as its server' };
-    if (order < 0) return { tone: 'warn', text: `Older than the server (${server.trim()})` };
+    if (order === 0) return { tone: 'ok', text: 'Latest' };
+    if (order < 0) return { tone: 'warn', text: `Behind the server (${server.trim()})` };
     return null;
 }

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { deviceMaker, deviceTitle, matches, nameSource, presenceCells, since, type DisplayableDevice } from './device-display.ts';
+import { deviceKind, deviceMaker, deviceTitle, matches, nameSource, presenceCells, since, type DisplayableDevice } from './device-display.ts';
 
 const base: DisplayableDevice & { ip: string | null } = {
     mac: '00:11:32:aa:bb:cc',
@@ -112,4 +112,22 @@ test('a name says where it came from', () => {
     assert.equal(nameSource({ ...base, node_name: 'pi-garage' }), 'Its PhirePass node');
     assert.equal(nameSource({ ...base, vendor: 'Synology' }), 'Its maker, from the MAC address');
     assert.equal(nameSource(base), null);
+});
+
+test('deviceKind guesses an icon from the name, the maker and the network', () => {
+    assert.equal(deviceKind({ ...base, is_gateway: true, vendor: 'Calix' }), 'router');
+    assert.equal(deviceKind({ ...base, discovered_name: 'John-s-Tab-S6-Lite' }), 'phone');
+    assert.equal(deviceKind({ ...base, discovered_name: 'Pixel-8' }), 'phone');
+    assert.equal(deviceKind({ ...base, private_mac: true }), 'phone');
+    assert.equal(deviceKind({ ...base, discovered_name: 'Brother HL-L2350DW', vendor: 'Brother' }), 'printer');
+    assert.equal(deviceKind({ ...base, vendor: 'Synology' }), 'nas');
+    assert.equal(deviceKind({ ...base, discovered_name: 'homeassistant', vendor: 'Nabu Casa' }), 'board');
+    assert.equal(deviceKind({ ...base, discovered_name: 'pi-garage', vendor: 'Raspberry Pi' }), 'board');
+    assert.equal(deviceKind({ ...base, discovered_name: 'KICKR-CORE-667A', vendor: 'Espressif' }), 'plug');
+    assert.equal(deviceKind({ ...base, discovered_name: 'Living room TV', vendor: 'LG Electronics' }), 'tv');
+    assert.equal(deviceKind({ ...base, discovered_name: 'work-laptop', vendor: 'Dell' }), 'laptop');
+    assert.equal(deviceKind({ ...base, discovered_name: 'GAMING-PC', vendor: 'ASUSTek' }), 'desktop');
+    assert.equal(deviceKind({ ...base, node_name: 'fedora', is_agent: true }), 'desktop');
+    assert.equal(deviceKind({ ...base, discovered_name: 'fedora', is_agent: true, private_mac: true }), 'desktop');
+    assert.equal(deviceKind({ ...base }), 'other');
 });

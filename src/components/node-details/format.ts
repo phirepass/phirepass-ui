@@ -54,3 +54,8 @@ export function serviceSummary(services: Record<string, number> | undefined | nu
     if (kinds.length === 0) return 'None';
     return kinds.map((k) => (counts.get(k)! > 1 ? `${k} ×${counts.get(k)}` : k)).join(' · ');
 }
+
+/** A version note's tone as a chip's tone. */
+export function noteTone(tone: string): 'ok' | 'warn' | 'vi' {
+    return tone === 'warn' ? 'warn' : tone === 'ok' ? 'ok' : 'vi';
+}
