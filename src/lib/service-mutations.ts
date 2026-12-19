@@ -40,7 +40,7 @@ export interface ServiceOpResponse {
     error?: string;
 }
 
-async function fetchWebSocketToken(): Promise<string> {
+export async function fetchWebSocketToken(): Promise<string> {
     const response = await fetch('/api/auth/websocket-token', {
         credentials: 'same-origin',
         cache: 'no-store',

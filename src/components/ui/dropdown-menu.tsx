@@ -44,7 +44,8 @@ const DropdownMenuSubContent = React.forwardRef<
   <DropdownMenuPrimitive.SubContent
     ref={ref}
     className={cn(
-    "z-50 min-w-[9rem] overflow-hidden rounded-md border border-hairline bg-[image:var(--fill-menu)] p-1 text-popover-foreground shadow-menu duration-150 ease-mac data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2",
+    // Above the dialog layer, like tooltip.tsx and select.tsx: see the Content below.
+    "z-[1300] min-w-[9rem] overflow-hidden rounded-md border border-hairline bg-[image:var(--fill-menu)] p-1 text-popover-foreground shadow-menu duration-150 ease-mac data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2",
     className,
     )}
     {...props}
@@ -61,7 +62,11 @@ const DropdownMenuContent = React.forwardRef<
     ref={ref}
     sideOffset={sideOffset}
     className={cn(
-        "z-50 min-w-[9rem] overflow-hidden rounded-md border border-hairline bg-[image:var(--fill-menu)] p-1 text-popover-foreground shadow-menu duration-150 ease-mac data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2",
+        // z-[1300] rather than shadcn's z-50: the menu portals to document.body,
+        // a sibling of the dialog layer (z-[1200]/[1201] in dialog.tsx), so at
+        // z-50 a menu opened inside a dialog renders behind it. Matches
+        // tooltip.tsx and select.tsx.
+        "z-[1300] min-w-[9rem] overflow-hidden rounded-md border border-hairline bg-[image:var(--fill-menu)] p-1 text-popover-foreground shadow-menu duration-150 ease-mac data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2",
         className,
     )}
     {...props}

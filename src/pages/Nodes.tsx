@@ -1834,6 +1834,7 @@ export default function Nodes() {
                                 isShared={!!node.owner_id && node.owner_id !== currentUserId}
                                 sharedBy={node.owner_name ?? undefined}
                                 canManage={canManageNode(node)}
+                                wsEndpoint={buildWsEndpoint()}
                                 actionsDisabled={!nodesFresh}
                                 statusPending={!nodesFresh}
                                 onCreateTunnel={guardLive(handleCreateTunnel)}
