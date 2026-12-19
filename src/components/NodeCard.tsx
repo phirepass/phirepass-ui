@@ -168,7 +168,6 @@ export function NodeCard({
     // Only an answered "not online" dims the card. While resolving, the card stays
     // live so it does not flash a veil and then remove it a moment later.
     const isConfirmedOffline = !isResolving && !node.is_online;
-    const showConnectedLoader = node.is_online && node.connected_for_secs < 60;
     const memoryPercent = node.stats.host_mem_total_bytes
         ? clampPercent((node.stats.host_mem_used_bytes / node.stats.host_mem_total_bytes) * 100)
         : 0;
@@ -306,17 +305,17 @@ export function NodeCard({
         else onEditHttpProxy?.(serviceId);
     };
 
-    const isLive = !isConfirmedOffline && !isResolving && !isIncompatible && !showConnectedLoader;
+    const isLive = !isConfirmedOffline && !isResolving && !isIncompatible;
     const statusLabel = isIncompatible
         ? 'Incompatible'
         : statusPending
             ? 'Checking'
-            : isResolving || showConnectedLoader
+            : isResolving
                 ? 'Connecting'
                 : node.is_online ? 'Online' : 'Offline';
     const statusTone = isIncompatible
         ? 'text-warning'
-        : isResolving || showConnectedLoader
+        : isResolving
             ? 'text-warning'
             : node.is_online ? 'text-success' : 'text-muted-foreground';
     const osLabel = node.stats.host_os_info?.trim() || 'Unknown OS';
@@ -337,7 +336,7 @@ export function NodeCard({
         { kind: 'HTTP' as const, label: 'HTTP', Icon: HttpProxyIcon },
     ];
 
-    const isAcquiring = (isResolving || showConnectedLoader) && !isIncompatible;
+    const isAcquiring = (isResolving) && !isIncompatible;
     const dotTone: StatusTone = isIncompatible
         ? 'warn'
         : isAcquiring
@@ -715,7 +714,7 @@ export function NodeCard({
                 onOpenChange={setDetailsOpen}
                 tab={detailsTab}
                 onTabChange={setDetailsTab}
-                status={{ label: statusLabel, tone: statusTone, pending: isResolving || showConnectedLoader, live: isLive }}
+                status={{ label: statusLabel, tone: statusTone, pending: isResolving, live: isLive }}
                 canManage={canManage}
                 wsEndpoint={wsEndpoint}
             />
