@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react';
 import { TunnelNode } from '@/types/node';
 import { displayedFilesystem, percentUsed } from './disk-display';
 import { flagFromCountryCode, locationLabel } from '@/lib/geo';
+import { agentVersionNote } from '@/lib/node-features';
 import { OsBadge, RingGauge, StatusDot, severity, type StatusTone } from './theme/primitives';
 import { Sparkline } from './theme/Sparkline';
 import { useCpuHistory } from '@/lib/use-cpu-history';
@@ -319,6 +320,15 @@ export function NodeCard({
             ? 'text-warning'
             : node.is_online ? 'text-success' : 'text-muted-foreground';
     const osLabel = node.stats.host_os_info?.trim() || 'Unknown OS';
+    // The agent's version under the OS, amber when the server is newer: that
+    // is the one figure here an operator acts on (update the agent).
+    const agentVersion = node.stats.version?.trim() || '';
+    const versionNote = agentVersionNote(agentVersion, node.server?.version);
+    const agentBehind = versionNote?.tone === 'warn';
+    // The pill is how long the agent has held its connection, which says more
+    // about the link than the machine's uptime; that is in Details.
+    const connectedFor = formatDuration(node.connected_for_secs);
+    const machineUp = node.stats.host_uptime_secs > 0 ? formatDuration(node.stats.host_uptime_secs) : null;
 
     const services = [
         { kind: 'SSH' as const, label: 'SSH', Icon: Terminal },
@@ -403,13 +413,19 @@ export function NodeCard({
                                 </Tooltip>
                             ) : null}
                         </div>
+                        {/* One fact per line under the name: where it is, what it
+                            runs, which agent. The location line is left out
+                            when the node reported none. */}
+                        {countryFlag || nodeCity ? (
+                            <p className="mt-0.5 flex min-w-0 items-center gap-1.5 text-[12.5px] leading-4 text-muted-foreground">
+                                {countryFlag ? (
+                                    <span aria-hidden="true" className="shrink-0" title={nodeLocationLabel || undefined}>{countryFlag}</span>
+                                ) : null}
+                                <span className="truncate">{nodeCity || nodeLocationLabel}</span>
+                            </p>
+                        ) : null}
                         <p className="mt-0.5 flex min-w-0 items-center gap-1.5 text-[12.5px] leading-4 text-muted-foreground">
-                            {countryFlag ? (
-                                <span aria-hidden="true" className="shrink-0" title={nodeLocationLabel || undefined}>{countryFlag}</span>
-                            ) : null}
-                            <span className="truncate">
-                                {nodeCity ? `${nodeCity} · ` : ''}{osLabel}
-                            </span>
+                            <span className="truncate">{osLabel}</span>
                             {isContainer ? (
                                 <Tooltip>
                                     <TooltipTrigger asChild>
@@ -419,14 +435,42 @@ export function NodeCard({
                                 </Tooltip>
                             ) : null}
                         </p>
+                        {agentVersion ? (
+                            agentBehind && versionNote ? (
+                                <Tooltip>
+                                    <TooltipTrigger asChild>
+                                        <p className="mt-0.5 w-fit truncate font-mono text-[11.5px] leading-4 text-warning">
+                                            Agent {agentVersion}
+                                        </p>
+                                    </TooltipTrigger>
+                                    <TooltipContent>{versionNote.text}</TooltipContent>
+                                </Tooltip>
+                            ) : (
+                                <p className="mt-0.5 truncate font-mono text-[11.5px] leading-4 text-muted-foreground">
+                                    Agent {agentVersion}
+                                </p>
+                            )
+                        ) : null}
                     </div>
                     <div className="flex shrink-0 items-center gap-1">
-                        <span className="flex items-center gap-1.5 whitespace-nowrap rounded-full border border-hairline bg-foreground/[0.04] px-2.5 py-1 text-[12px]">
-                            <StatusDot tone={dotTone} />
-                            <span className={isLive ? 'text-foreground' : statusTone}>
-                                {isLive ? formatDuration(node.stats.host_uptime_secs) : statusLabel}
+                        {isLive ? (
+                            <Tooltip>
+                                <TooltipTrigger asChild>
+                                    <span className="flex items-center gap-1.5 whitespace-nowrap rounded-full border border-hairline bg-foreground/[0.04] px-2.5 py-1 text-[12px]">
+                                        <StatusDot tone={dotTone} />
+                                        <span className="text-foreground">{connectedFor}</span>
+                                    </span>
+                                </TooltipTrigger>
+                                <TooltipContent>
+                                    Agent connected for {connectedFor}{machineUp ? ` · machine up ${machineUp}` : ''}
+                                </TooltipContent>
+                            </Tooltip>
+                        ) : (
+                            <span className="flex items-center gap-1.5 whitespace-nowrap rounded-full border border-hairline bg-foreground/[0.04] px-2.5 py-1 text-[12px]">
+                                <StatusDot tone={dotTone} />
+                                <span className={statusTone}>{statusLabel}</span>
                             </span>
-                        </span>
+                        )}
                         <DropdownMenu>
                             <DropdownMenuTrigger asChild>
                                 <Button

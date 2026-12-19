@@ -91,7 +91,9 @@ export function NodeDetailsDialog({ node, open, onOpenChange, tab, onTabChange, 
     const osLabel = node.stats.host_os_info?.trim() || 'Unknown OS';
 
     // The pill: the card's word for the node, and how long the machine has been up.
-    const uptime = status.live && node.stats.host_uptime_secs > 0 ? formatDuration(node.stats.host_uptime_secs) : null;
+    // "up" because the card's pill is the agent's connected time, in the
+    // same format; this one is the machine's.
+    const uptime = status.live && node.stats.host_uptime_secs > 0 ? `up ${formatDuration(node.stats.host_uptime_secs)}` : null;
     const dotTone = status.live ? 'ok' : status.pending ? 'am' : '';
 
     const blurButton = (
