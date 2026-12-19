@@ -1,35 +1,24 @@
 import { useState, type ReactNode } from 'react';
-import dynamic from 'next/dynamic';
 import { TunnelNode } from '@/types/node';
-import { LocationDetails } from './LocationDetails';
-import { LanFingerprintDetails } from './LanFingerprintDetails';
-import { DiskDetails } from './DiskDetails';
-import {
-    DISK_DANGER_PERCENT,
-    DISK_WARN_PERCENT,
-    displayedFilesystem,
-    percentUsed,
-} from './disk-display';
-import { flagFromCountryCode, hasCoordinates, locationLabel } from '@/lib/geo';
-import { StatusIndicator } from './StatusIndicator';
+import { displayedFilesystem, percentUsed } from './disk-display';
+import { flagFromCountryCode, locationLabel } from '@/lib/geo';
 import { OsBadge, RingGauge, StatusDot, severity, type StatusTone } from './theme/primitives';
 import { Sparkline } from './theme/Sparkline';
 import { useCpuHistory } from '@/lib/use-cpu-history';
 import { trendWindowLabel } from '@/lib/cpu-history';
 import { Button } from './ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from './ui/dialog';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from './ui/tabs';
+import { NodeDetailsDialog, type DetailsTab } from './node-details/NodeDetailsDialog';
+import { clampPercent, formatBytes, formatDuration } from './node-details/format';
 import {
     Container as ContainerIcon,
-    Eye,
-    EyeOff,
     FolderOpen,
     Globe,
     Info,
     Lock,
-    Loader2,
     MonitorPlay,
     MoreVertical,
+    SlidersHorizontal,
     Pencil,
     Plus,
     Terminal,
@@ -45,24 +34,6 @@ import {
     DropdownMenuItem,
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-
-/**
- * MapLibre is WebGL and ~250 KB gzipped, and every node card would otherwise
- * pull it into the initial bundle for a map that is only ever shown on demand.
- * Loaded client-side only: it touches `window` on construction, so it cannot be
- * server-rendered.
- */
-const NodeLocationDetailMap = dynamic(
-    () => import('./NodeLocationDetailMap').then((mod) => mod.NodeLocationDetailMap),
-    {
-        ssr: false,
-        loading: () => (
-            <div className="flex h-full w-full items-center justify-center bg-muted/30">
-                <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
-            </div>
-        ),
-    }
-);
 
 const MIN_COMPATIBLE_AGENT_VERSION = '0.1.278';
 
@@ -150,6 +121,12 @@ interface NodeCardProps {
     // Held separately from `node.status` because it is about our knowledge, not
     // the node's state — but both render as "still resolving".
     statusPending?: boolean;
+    /**
+     * The channel endpoint, for the Features and Devices tabs, which switch
+     * features and wake devices through the server. Without it neither tab is
+     * offered.
+     */
+    wsEndpoint?: string;
 }
 
 export function NodeCard({
@@ -182,27 +159,8 @@ export function NodeCard({
     canManage = true,
     actionsDisabled = false,
     statusPending = false,
+    wsEndpoint,
 }: NodeCardProps) {
-    const formatDuration = (totalSeconds: number) => {
-        const seconds = Math.max(0, Math.floor(totalSeconds));
-        if (seconds < 60) return `${seconds}s`;
-        const minutes = Math.floor(seconds / 60);
-        if (minutes < 60) return `${minutes}m ${seconds % 60}s`;
-        const hours = Math.floor(minutes / 60);
-        if (hours < 24) return `${hours}h ${minutes % 60}m`;
-        const days = Math.floor(hours / 24);
-        return `${days}d ${hours % 24}h`;
-    };
-
-    const formatBytes = (bytes: number) => {
-        if (!Number.isFinite(bytes) || bytes <= 0) return '0 B';
-        const units = ['B', 'KB', 'MB', 'GB', 'TB'];
-        const unitIndex = Math.min(units.length - 1, Math.floor(Math.log(bytes) / Math.log(1024)));
-        const value = bytes / Math.pow(1024, unitIndex);
-        return `${value.toFixed(value < 10 ? 2 : value < 100 ? 1 : 0)} ${units[unitIndex]}`;
-    };
-
-    const clampPercent = (value: number) => Math.max(0, Math.min(100, value));
     // Unresolved either because this page load has not heard back yet, or because
     // the server itself has not: an agent that has authenticated but not yet
     // heartbeated has no metrics to show and is not offline either.
@@ -216,7 +174,6 @@ export function NodeCard({
         : 0;
     const cpuPercent = clampPercent(node.stats.host_cpu);
     const loadAverageLabel = node.stats.host_load_average.map((value) => value.toFixed(2)).join(' / ');
-    const freeMemoryBytes = Math.max(0, node.stats.host_mem_total_bytes - node.stats.host_mem_used_bytes);
     // Absent for agents older than the field, and for any node restored from the
     // localStorage cache before the first poll lands — so every consumer below
     // has to tolerate an empty list rather than assume at least one mount.
@@ -225,7 +182,6 @@ export function NodeCard({
     const diskUsedBytes = node.stats.host_disk_used_bytes ?? 0;
     const hasDiskStats = disks.length > 0 && diskTotalBytes > 0;
     const diskPercent = hasDiskStats ? clampPercent((diskUsedBytes / diskTotalBytes) * 100) : 0;
-    const freeDiskBytes = Math.max(0, diskTotalBytes - diskUsedBytes);
     // The bar shows the aggregate, but the aggregate is the reassuring number: a
     // host with a 4 TB array and a full 2 GB /boot reads as barely used. The
     // fullest single mount is what an operator actually needs, so it sets the
@@ -237,36 +193,22 @@ export function NodeCard({
     const isIncompatible = node.is_online
         && !!nodeVersion
         && compareVersions(nodeVersion, MIN_COMPATIBLE_AGENT_VERSION) < 0;
-    const displayIp = (node.ip || node.stats.ip || node.stats.host_ip || '').trim();
-    const displayLocalIp = (node.stats.host_local_ip || '').trim();
-    // Resolved by the agent itself at login, so it is the address the node sees
-    // itself as having — which can differ from `node.ip`, the address the server
-    // observed the connection arriving from (a relay or proxy hop in between).
+    // Resolved by the agent itself at login. The popup's Overview shows it beside
+    // `node.ip`, the address the server saw the connection arrive from.
     const publicIpInfo = node.info?.public ?? null;
     // The LAN segment the node sits on, read from its own routing table at login.
     // Unlike the public lookup this costs no round trip, so it is present for any
     // host with a default route — but absent entirely for agents older than the
     // field, hence every consumer below tolerates `null`.
     const lan = node.info?.lan ?? null;
-    const gatewayIp = (lan?.gateway_ip ?? '').trim();
-    const gatewayMac = (lan?.gateway_mac ?? '').trim();
-    const lanCidr = (lan?.cidr ?? '').trim();
-    const lanIface = (lan?.iface ?? '').trim();
     // Tri-state on purpose: `null` means the agent never reported the field, and
     // that is not the same claim as `false`. Only a real boolean earns the row
     // and the header badge — an older agent shows neither rather than being
     // labelled bare-metal on no evidence.
     const isContainer = typeof lan?.container === 'boolean' ? lan.container : null;
-    // Whether the location dialog has a second half to show. `displayLocalIp` is
-    // deliberately not counted: it predates the fingerprint and is present for
-    // practically every node, so counting it would title a section "Local
-    // network" over a single row the dialog never used to bother with.
-    const hasLanDetails = !!(gatewayIp || gatewayMac || lanCidr || lanIface) || isContainer !== null;
-    const plottable = hasCoordinates(publicIpInfo);
     const nodeLocationLabel = locationLabel(publicIpInfo);
     const countryFlag = flagFromCountryCode(publicIpInfo?.country_code);
     const normalizeServiceName = (service: string) => service.trim().toUpperCase().replace(/[\s_-]+/g, '');
-    const monitorCount = node.monitor_count;
 
     const serviceCount = (kind: string) => Object.entries(node.services ?? {})
         .filter(([service]) => normalizeServiceName(service) === kind)
@@ -274,11 +216,16 @@ export function NodeCard({
     // Every proxied HTTP request is authenticated, so there is no public state
     // left to signal — the padlock is now simply what an HTTP service is.
     const HttpProxyIcon = Lock;
-    const totalServiceCount = (['SSH', 'SFTP', 'RDP', 'HTTP'] as const)
-        .reduce((sum, kind) => sum + serviceCount(kind), 0);
 
-    const [ipBlurred, setIpBlurred] = useState(false);
     const [detailsOpen, setDetailsOpen] = useState(false);
+    const [detailsTab, setDetailsTab] = useState<DetailsTab>('overview');
+    // Devices and Features are the node's configuration: the owner's and an
+    // administrator's (`nodeManageScope`), never a grantee's.
+    const showLanTabs = canManage && Boolean(wsEndpoint);
+    const openDetails = (tab: DetailsTab = 'overview') => {
+        setDetailsTab(tab);
+        setDetailsOpen(true);
+    };
 
     // SSH Modal State
     const [sshDialogOpen, setSshDialogOpen] = useState(false);
@@ -381,8 +328,6 @@ export function NodeCard({
         { kind: 'HTTP' as const, label: 'HTTP', Icon: HttpProxyIcon },
     ];
 
-    const blur = (value: string) => (ipBlurred ? '••••••••' : value);
-
     const isAcquiring = (isResolving || showConnectedLoader) && !isIncompatible;
     const dotTone: StatusTone = isIncompatible
         ? 'warn'
@@ -442,7 +387,7 @@ export function NodeCard({
                         <div className="flex min-w-0 items-center gap-2">
                             <button
                                 type="button"
-                                onClick={() => setDetailsOpen(true)}
+                                onClick={() => openDetails()}
                                 className="min-w-0 truncate rounded-sm text-left text-[15px] font-semibold leading-5 tracking-[-0.015em] text-foreground transition-colors hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                                 aria-label={`View details for ${node.name}`}
                             >
@@ -495,10 +440,16 @@ export function NodeCard({
                                 </Button>
                             </DropdownMenuTrigger>
                             <DropdownMenuContent align="end" className="w-52">
-                                <DropdownMenuItem onClick={() => setDetailsOpen(true)}>
+                                <DropdownMenuItem onClick={() => openDetails()}>
                                     <Info className="mr-2 h-4 w-4" />
                                     View details
                                 </DropdownMenuItem>
+                                {showLanTabs ? (
+                                    <DropdownMenuItem onClick={() => openDetails('features')}>
+                                        <SlidersHorizontal className="mr-2 h-4 w-4" />
+                                        Features
+                                    </DropdownMenuItem>
+                                ) : null}
                                 <DropdownMenuItem onClick={() => onViewNodeId?.(node)}>
                                     <Globe className="mr-2 h-4 w-4" />
                                     View node ID
@@ -721,148 +672,18 @@ export function NodeCard({
             </Dialog>
 
             {/* Node details: everything the card leaves out. */}
-            <Dialog open={detailsOpen} onOpenChange={setDetailsOpen}>
-                <DialogContent className="flex h-[min(85vh,620px)] flex-col gap-0 p-0 sm:max-w-2xl">
-                    <DialogHeader className="space-y-1 border-b border-hairline px-5 pb-3 pt-4 text-left">
-                        <DialogTitle className="flex items-center gap-2 pr-8 text-[16px]">
-                            <StatusIndicator isOnline={node.is_online} pending={isResolving || showConnectedLoader} size="sm" />
-                            <span className="truncate">{node.name}</span>
-                            <span className={cn('text-[12px] font-medium', statusTone)}>{statusLabel}</span>
-                        </DialogTitle>
-                        <DialogDescription className="truncate font-mono text-[12px]">
-                            {node.stats.host_name?.trim() || 'Hostname unavailable'} · {osLabel}
-                        </DialogDescription>
-                    </DialogHeader>
-
-                    <Tabs defaultValue="overview" className="flex min-h-0 flex-1 flex-col">
-                        <div className="flex items-center justify-between gap-3 px-5 pt-3">
-                            <TabsList>
-                                <TabsTrigger value="overview">Overview</TabsTrigger>
-                                <TabsTrigger value="storage">Storage</TabsTrigger>
-                                <TabsTrigger value="network">Network</TabsTrigger>
-                            </TabsList>
-                            <Button
-                                variant="ghost"
-                                size="sm"
-                                className="h-8 gap-1.5 px-2 text-[12px] text-muted-foreground md:h-8"
-                                onClick={() => setIpBlurred((blurred) => !blurred)}
-                                aria-pressed={ipBlurred}
-                            >
-                                {ipBlurred ? <Eye className="h-3.5 w-3.5" /> : <EyeOff className="h-3.5 w-3.5" />}
-                                {ipBlurred ? 'Show addresses' : 'Hide addresses'}
-                            </Button>
-                        </div>
-
-                        <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-5 pt-4">
-                            <TabsContent value="overview" className="mt-0 space-y-5">
-                                {!isLive ? (
-                                    <p className="rounded-md border border-hairline bg-secondary/50 px-3 py-2 text-[12px] text-muted-foreground">
-                                        {statusLabel}. Figures below are from the node&apos;s last report.
-                                    </p>
-                                ) : null}
-                                <section className="space-y-3">
-                                    <h4 className="text-[13px] font-semibold text-foreground">Resources</h4>
-                                    <DetailMeter
-                                        label="CPU"
-                                        value={cpuPercent}
-                                        detail={`${node.stats.host_cpu.toFixed(1)}% · load ${loadAverageLabel}`}
-                                    />
-                                    <DetailMeter
-                                        label="Memory"
-                                        value={memoryPercent}
-                                        detail={`${formatBytes(node.stats.host_mem_used_bytes)} of ${formatBytes(node.stats.host_mem_total_bytes)} · ${formatBytes(freeMemoryBytes)} free`}
-                                    />
-                                    {hasDiskStats ? (
-                                        <DetailMeter
-                                            label="Storage"
-                                            value={diskPercent}
-                                            tone={fullestDisk ? percentUsed(fullestDisk) : undefined}
-                                            detail={`${formatBytes(diskUsedBytes)} of ${formatBytes(diskTotalBytes)} · ${formatBytes(freeDiskBytes)} free${fullestDisk ? ` · fullest ${fullestDisk.mount} ${percentUsed(fullestDisk).toFixed(0)}%` : ''}`}
-                                        />
-                                    ) : null}
-                                </section>
-                                <section>
-                                    <h4 className="mb-2 text-[13px] font-semibold text-foreground">System</h4>
-                                    <dl className="grid grid-cols-1 gap-x-6 sm:grid-cols-2">
-                                        <DetailRow label="Uptime" value={formatDuration(node.stats.host_uptime_secs)} />
-                                        <DetailRow label="Connected for" value={formatDuration(node.connected_for_secs)} />
-                                        <DetailRow label="Agent version" value={nodeVersion || 'Unknown'} mono />
-                                        <DetailRow label="Processes" value={String(node.stats.host_processes)} mono />
-                                        <DetailRow label="Open connections" value={String(node.stats.host_connections)} mono />
-                                        {monitorCount !== undefined ? (
-                                            <DetailRow label="Monitors on this node" value={String(monitorCount)} mono />
-                                        ) : null}
-                                        {isContainer !== null ? (
-                                            <DetailRow label="Runs in a container" value={isContainer ? 'Yes' : 'No'} />
-                                        ) : null}
-                                        <DetailRow label="MAC address" value={blur(node.stats.host_mac || 'Unknown')} mono />
-                                        <DetailRow label="Services" value={totalServiceCount === 0 ? 'None' : String(totalServiceCount)} mono />
-                                    </dl>
-                                </section>
-                            </TabsContent>
-
-                            <TabsContent value="storage" className="mt-0">
-                                {hasDiskStats ? (
-                                    <>
-                                        <p className="mb-3 text-[12px] text-muted-foreground">
-                                            Every filesystem this node reported, largest first. Bind mounts and
-                                            subvolumes of one device are counted once.
-                                        </p>
-                                        <DiskDetails disks={disks} formatBytes={formatBytes} />
-                                    </>
-                                ) : (
-                                    <p className="text-[13px] text-muted-foreground">
-                                        This node has not reported any storage. Agents older than the disk
-                                        report show nothing here.
-                                    </p>
-                                )}
-                            </TabsContent>
-
-                            <TabsContent value="network" className="mt-0 space-y-5">
-                                <dl className="grid grid-cols-1 gap-x-6 sm:grid-cols-2">
-                                    <DetailRow label="Address seen by server" value={blur(displayIp || 'Unknown')} mono />
-                                    <DetailRow label="Local address" value={blur(displayLocalIp || 'Unknown')} mono />
-                                </dl>
-                                {plottable ? (
-                                    <div className="h-56 w-full overflow-hidden rounded-md border border-hairline">
-                                        {/* Mounted only while this tab is open, which keeps
-                                            MapLibre to a single WebGL context. */}
-                                        <NodeLocationDetailMap
-                                            latitude={publicIpInfo.latitude}
-                                            longitude={publicIpInfo.longitude}
-                                            label={nodeLocationLabel || node.name}
-                                            className="h-full w-full"
-                                        />
-                                    </div>
-                                ) : null}
-                                {publicIpInfo ? (
-                                    <section>
-                                        <h4 className="mb-2 text-[13px] font-semibold text-foreground">
-                                            Public address{nodeLocationLabel ? ` · ${nodeLocationLabel}` : ''}
-                                        </h4>
-                                        <LocationDetails location={publicIpInfo} blurred={ipBlurred} />
-                                    </section>
-                                ) : null}
-                                {hasLanDetails ? (
-                                    <section>
-                                        <h4 className="mb-2 text-[13px] font-semibold text-foreground">Local network</h4>
-                                        <LanFingerprintDetails lan={lan} localIp={displayLocalIp} blurred={ipBlurred} />
-                                    </section>
-                                ) : null}
-                            </TabsContent>
-                        </div>
-                    </Tabs>
-                </DialogContent>
-            </Dialog>
+            <NodeDetailsDialog
+                node={node}
+                open={detailsOpen}
+                onOpenChange={setDetailsOpen}
+                tab={detailsTab}
+                onTabChange={setDetailsTab}
+                status={{ label: statusLabel, tone: statusTone, pending: isResolving || showConnectedLoader, live: isLive }}
+                canManage={canManage}
+                wsEndpoint={wsEndpoint}
+            />
         </div>
     );
-}
-
-/** Percent → status colour. Shared by the card meters and the details dialog. */
-function meterTone(percent: number) {
-    if (percent >= DISK_DANGER_PERCENT) return { bar: 'bg-destructive', text: 'text-destructive' };
-    if (percent >= DISK_WARN_PERCENT) return { bar: 'bg-warning', text: 'text-warning' };
-    return { bar: 'bg-accent', text: 'text-foreground' };
 }
 
 /** The CPU sparkline row: label, window, and the line. */
@@ -903,33 +724,5 @@ function ResourceTip({ hint, children }: { hint?: string; children: ReactNode })
             </TooltipTrigger>
             <TooltipContent>{hint}</TooltipContent>
         </Tooltip>
-    );
-}
-
-function DetailMeter({ label, value, detail, tone }: { label: string; value: number; detail: string; tone?: number }) {
-    const colour = meterTone(tone ?? value);
-
-    return (
-        <div>
-            <div className="flex items-baseline justify-between gap-3 text-[12px]">
-                <span className="font-medium text-foreground">{label}</span>
-                <span className="truncate text-muted-foreground">{detail}</span>
-            </div>
-            <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-muted">
-                <div
-                    className={cn('h-full rounded-full', colour.bar)}
-                    style={{ width: `${Math.max(1, Math.min(100, value))}%` }}
-                />
-            </div>
-        </div>
-    );
-}
-
-function DetailRow({ label, value, mono = false }: { label: string; value: string; mono?: boolean }) {
-    return (
-        <div className="flex items-baseline justify-between gap-4 border-b border-hairline py-1.5 text-[12px]">
-            <dt className="shrink-0 text-muted-foreground">{label}</dt>
-            <dd className={cn('min-w-0 truncate text-right text-foreground', mono && 'font-mono')}>{value}</dd>
-        </div>
     );
 }

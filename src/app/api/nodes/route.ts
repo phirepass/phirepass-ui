@@ -11,7 +11,7 @@ import { LIVE_SHARE } from '@/app/lib/scope';
 import { getRedisClient } from '@/app/lib/redis';
 import { query } from '@/app/lib/db';
 import { narrowShareServices, unionShareServices, type ShareableService } from '@/app/lib/share-services';
-import type { NodeStatus } from '@/types/node';
+import type { NodeServer, NodeStatus } from '@/types/node';
 
 type NodeFilesystem = {
     mount: string;
@@ -40,7 +40,8 @@ type NodeStats = {
     // last_refreshed_secs: number; // unused by frontend
     // proc_cpu: number; // unused by frontend
     // proc_id: string; // unused by frontend
-    // proc_mem_bytes: number; // unused by frontend
+    /** The agent's own memory, for the popup's Resources tab. */
+    proc_mem_bytes: number;
     // proc_threads: number; // unused by frontend
     // proc_uptime_secs: number; // unused by frontend
     version: string;
@@ -125,6 +126,8 @@ type UserNodeRow = {
     name: string | null;
     created_at: string;
     settings: unknown;
+    /** The MAC of the card the node is on its network with (`LanSelf`); null before migration 013 or before any report. */
+    lan_mac: string | null;
 };
 
 type NodeSettings = Record<string, unknown>;
@@ -398,7 +401,7 @@ function buildDefaultStats(overrides?: Partial<NodeStats>): NodeStats {
         // last_refreshed_secs: 0, // unused by frontend
         // proc_cpu: 0, // unused by frontend
         // proc_id: '', // unused by frontend
-        // proc_mem_bytes: 0, // unused by frontend
+        proc_mem_bytes: 0,
         // proc_threads: 0, // unused by frontend
         // proc_uptime_secs: 0, // unused by frontend
         version: '',
@@ -547,7 +550,7 @@ function normalizeStatsPayload(
             // last_refreshed_secs: toNumber(statsSource.last_refreshed_secs), // unused by frontend
             // proc_cpu: toNumber(statsSource.proc_cpu), // unused by frontend
             // proc_id: toString(statsSource.proc_id), // unused by frontend
-            // proc_mem_bytes: toNumber(statsSource.proc_mem_bytes), // unused by frontend
+            proc_mem_bytes: toNumber(statsSource.proc_mem_bytes),
             // proc_threads: toNumber(statsSource.proc_threads), // unused by frontend
             // proc_uptime_secs: toNumber(statsSource.proc_uptime_secs), // unused by frontend
             version: staticField('version'),
@@ -578,7 +581,7 @@ async function getNodeStats(
     redis: Awaited<ReturnType<typeof getRedisClient>>,
     nodes: readonly { id: string; user_id: string }[],
 ) {
-    const entries = new Map<string, { stats?: NodeStatsPayload; info: NodeInfoPayload | null }>();
+    const entries = new Map<string, { stats?: NodeStatsPayload; info: NodeInfoPayload | null; server: NodeServer | null }>();
 
     if (!redis || nodes.length === 0) {
         return entries;
@@ -604,6 +607,7 @@ async function getNodeStats(
         // string would drop the node's identity for a whole heartbeat interval.
         const parsedStats = parseHashField<NodeStatsPayload>(node.stats, key, 'stats');
         const parsedInfo = normalizeInfoPayload(parseHashField(node.info, key, 'info'));
+        const parsedServer = normalizeServer(parseHashField(node.server, key, 'server'));
 
         if (!parsedStats && !parsedInfo) {
             continue;
@@ -617,11 +621,26 @@ async function getNodeStats(
             entries.set(derivedId, {
                 stats: parsedStats ?? undefined,
                 info: parsedInfo,
+                server: parsedServer,
             });
         }
     }
 
     return entries;
+}
+
+/**
+ * The server instance holding the node's socket, from the `server` field the
+ * server writes beside `info` (`ServerIdentifier`). The details popup shows it
+ * with its version, which is how an agent left behind by a release is spotted.
+ */
+function normalizeServer(value: unknown): NodeServer | null {
+    if (!value || typeof value !== 'object') return null;
+    const raw = value as Record<string, unknown>;
+    const id = toString(raw.id) || null;
+    const name = toString(raw.fqdn) || null;
+    const version = toString(raw.version) || null;
+    return id || name || version ? { id, name, version } : null;
 }
 
 function parseHashField<T>(value: string | undefined, key: string, field: string): T | null {
@@ -653,6 +672,9 @@ export async function GET(req: Request) {
 
         const result = await query(
             `SELECT n.id, n.user_id, n.name, n.created_at, n.settings,
+                    -- Read through to_jsonb so that a database still without
+                    -- migration 013 answers null rather than failing the list.
+                    to_jsonb(n) ->> 'lan_mac' AS lan_mac,
                     o.username AS owner_username, o.email AS owner_email
             FROM nodes n
             LEFT JOIN users o ON o.id = n.user_id
@@ -754,6 +776,8 @@ export async function GET(req: Request) {
                 status,
                 stats,
                 info: payload?.info ?? null,
+                server: rawPayload?.server ?? null,
+                lan_mac: node.lan_mac ?? null,
                 services,
                 // Whether this session may configure the node, not merely use
                 // it. On the row rather than inferred from `owner_id`, because

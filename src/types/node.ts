@@ -97,7 +97,8 @@ export interface NodeStats {
     // last_refreshed_secs: number; // unused by frontend
     // proc_cpu: number; // unused by frontend
     // proc_id: string; // unused by frontend
-    // proc_mem_bytes: number; // unused by frontend
+    /** The agent's own memory. Optional: a node restored from an older local cache has none. */
+    proc_mem_bytes?: number;
     // proc_threads: number; // unused by frontend
     // proc_uptime_secs: number; // unused by frontend
     version?: string;
@@ -116,6 +117,14 @@ export interface NodeStats {
  * load lands: see `NodeCard`'s `statusPending`.
  */
 export type NodeStatus = 'online' | 'connecting' | 'offline';
+
+/** The server instance holding a node's socket, as it describes itself. */
+export interface NodeServer {
+    id: string | null;
+    /** Its public name (`fqdn`), when it has one. */
+    name: string | null;
+    version: string | null;
+}
 
 export interface TunnelNode {
     connected_for_secs: number;
@@ -140,6 +149,14 @@ export interface TunnelNode {
     // since_last_heartbeat_secs: number; // unused by frontend
     stats: NodeStats;
     info?: NodeInfo | null;
+    /** Which server holds the node's socket; null while offline or from an older cache. */
+    server?: NodeServer | null;
+    /**
+     * The MAC of the card the node is on its network with, as its agent last
+     * reported (`LanSelf`). Not `stats.host_mac`, which is the first card found
+     * and often not the one in use: a laptop on Wi-Fi with a wired port.
+     */
+    lan_mac?: string | null;
     /**
      * Count of configured services per kind, e.g. `{ SSH: 1, HTTP: 2 }`.
      *
