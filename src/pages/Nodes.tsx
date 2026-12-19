@@ -49,6 +49,7 @@ import {
     PaginationPrevious,
 } from '@/components/ui/pagination';
 import { startVisibleInterval } from '@/lib/visible-interval';
+import { watchNodeEvents } from '@/lib/node-event-stream';
 
 // 12 fills whole rows at every grid width (1, 2, 3 and 4 columns), and the
 // compact card keeps a full page within about two screens.
@@ -155,8 +156,13 @@ export default function Nodes() {
     // Fetch nodes from same-origin API
     useEffect(() => {
         let isDisposed = false;
+        // The poll and the event stream can each start a fetch, so two may be
+        // in flight; only the one started last may write, or a slow earlier
+        // answer would put back the state an event just replaced.
+        let latestFetch = 0;
 
         const fetchNodes = async (showLoading = false) => {
+            const thisFetch = ++latestFetch;
             try {
                 if (showLoading) {
                     setLoading(true);
@@ -168,7 +174,7 @@ export default function Nodes() {
                 }
 
                 const nextNodes = await response.json() as TunnelNode[];
-                if (isDisposed) {
+                if (isDisposed || thisFetch !== latestFetch) {
                     return;
                 }
 
@@ -217,14 +223,25 @@ export default function Nodes() {
         // nodes to show instantly; the request still runs to refresh them in the background.
         void fetchNodes(initialCachedNodes === null);
 
-        // Paused while the tab is hidden; see `startVisibleInterval`.
+        // Paused while the tab is hidden; see `startVisibleInterval`. It stays
+        // at fifteen seconds with the stream below: it is also what refreshes
+        // the gauges and the CPU trend, which no event announces.
         const stopPolling = startVisibleInterval(() => {
             void fetchNodes(false);
         }, 15_000);
 
+        // An agent signing in, coming online or going is pushed rather than
+        // waited for, so a card changes within a second instead of a poll.
+        const stopEvents = watchNodeEvents({
+            onChange: () => {
+                void fetchNodes(false);
+            },
+        });
+
         return () => {
             isDisposed = true;
             stopPolling();
+            stopEvents();
         };
     }, []);
 
