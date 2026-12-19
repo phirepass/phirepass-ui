@@ -1,6 +1,6 @@
 'use client';
 
-import { Activity, Plus } from 'lucide-react';
+import { Activity, AlertTriangle, CircleCheck, CircleX, Plus } from 'lucide-react';
 
 import { EmptyState } from '@/components/EmptyState';
 import { PageHeader } from '@/components/PageHeader';
@@ -48,10 +48,10 @@ export default function MonitorOverview() {
 
             <StatTiles
                 tiles={[
-                    { label: 'Monitors', value: total },
-                    { label: 'Up', value: counts?.up ?? 0, tone: 'success', of: total },
-                    { label: 'Down', value: counts?.down ?? 0, tone: 'danger', of: total },
-                    { label: 'Degraded', value: counts?.degraded ?? 0, tone: 'warning', of: total },
+                    { label: 'Monitors', value: total, icon: Activity },
+                    { label: 'Up', value: counts?.up ?? 0, tone: 'success', of: total, icon: CircleCheck },
+                    { label: 'Down', value: counts?.down ?? 0, tone: 'danger', of: total, icon: CircleX },
+                    { label: 'Degraded', value: counts?.degraded ?? 0, tone: 'warning', of: total, icon: AlertTriangle },
                 ]}
             />
 

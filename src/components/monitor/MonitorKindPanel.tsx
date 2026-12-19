@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { ArrowRight } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
+import { CornerMark } from '@/components/theme/CornerMark';
 import { Figure, KindChip } from '@/components/theme/primitives';
 import { cn } from '@/lib/utils';
 import {
@@ -16,6 +17,7 @@ import {
 import { StatusBar } from './StatusBar';
 import { HistoryChart } from './HistoryChart';
 import {
+    KIND_ICONS,
     KIND_STYLES,
     STATUS_STYLES,
     formatRelativeTime,
@@ -104,6 +106,8 @@ export function MonitorKindPanel({ summary, onAdd }: MonitorKindPanelProps) {
                     opacity: counts.down > 0 ? 0.3 : 0.18,
                 }}
             />
+            {/* The kind's icon, large in the corner, in the kind's own colour. */}
+            <CornerMark icon={KIND_ICONS[kind]} size="lg" tone={styles.text} opacity={0.13} />
             <div className="px-5 pt-5">
                 <div className="flex items-center justify-between gap-3">
                     <KindChip className={styles.text}>{KIND_TAG[kind]}</KindChip>
