@@ -45,6 +45,12 @@ export interface NodeLocationDetailMapProps {
     latitude: number;
     longitude: number;
     label?: string;
+    /**
+     * Size it here (`h-full w-full` in a sized parent); never position it.
+     * MapLibre's stylesheet sets `position: relative` on this element outside
+     * any cascade layer, which beats every Tailwind utility, so `absolute`
+     * or `fixed` here is silently dropped and the map renders 0px tall.
+     */
     className?: string;
 }
 

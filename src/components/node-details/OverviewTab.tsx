@@ -107,13 +107,18 @@ export function OverviewTab({ node, blurred, live, statusLabel }: OverviewTabPro
                 {plottable ? (
                     <div className="nd-map">
                         {/* Mounted only while Overview is open, which keeps MapLibre
-                            to a single WebGL context. */}
-                        <NodeLocationDetailMap
-                            latitude={publicInfo.latitude}
-                            longitude={publicInfo.longitude}
-                            label={place || node.name}
-                            className="absolute inset-0"
-                        />
+                            to a single WebGL context. The wrapper is ours, not the
+                            map's: MapLibre's stylesheet sets `position: relative` on
+                            its container outside any cascade layer, so a Tailwind
+                            `absolute` there loses and the map collapses to 0px. */}
+                        <div className="absolute inset-0">
+                            <NodeLocationDetailMap
+                                latitude={publicInfo.latitude}
+                                longitude={publicInfo.longitude}
+                                label={place || node.name}
+                                className="h-full w-full"
+                            />
+                        </div>
                         <div className="nd-maplbl">
                             <span>{flag ? <span aria-hidden="true">{flag} </span> : null}{place || 'Approximate location'}</span>
                             <span className="max-sm:hidden">{blurred ? HIDDEN : coordinates(publicInfo.latitude, publicInfo.longitude)}</span>
