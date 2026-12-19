@@ -957,7 +957,7 @@ export default function Nodes() {
                 isUpdate ? enableRdpServiceId : null,
             );
 
-            updateServiceInNode(nodeToEnableRdp.id, 'RDP', true);
+            updateServiceInNode(nodeToEnableRdp.id, 'RDP', isUpdate ? 0 : 1);
             toast.success(isUpdate ? 'RDP service updated' : 'RDP service created');
             closeEnableRdpDialog();
         } catch (err) {
@@ -976,7 +976,7 @@ export default function Nodes() {
         try {
             await removeService(buildWsEndpoint(), nodeToDisableRdp, serviceIdToDisableRdp, 'rdp');
 
-            updateServiceInNode(nodeToDisableRdp.id, 'RDP', false);
+            updateServiceInNode(nodeToDisableRdp.id, 'RDP', -1);
             toast.success('RDP service deleted');
             closeDisableRdpDialog();
         } catch (err) {
@@ -1067,14 +1067,31 @@ export default function Nodes() {
 
     const normalizeServiceKind = (service: string) => service.trim().toUpperCase().replace(/[\s_-]+/g, '');
 
-    const upsertServiceCount = (
+    /*
+     * Moves a card's count for one kind by `delta` as soon as the agent has
+     * answered, so the number changes with the toast instead of on the next
+     * poll. A count, not a flag: this used to set the kind to 1 on any add and
+     * drop it on any delete, so a second SSH service left the card at 1 and
+     * deleting one of three cleared all three until the poll put them back.
+     * Saving an edit passes 0 — it neither adds nor removes a service.
+     */
+    const adjustServiceCount = (
         services: TunnelNode['services'],
         kind: string,
-        isEnabled: boolean
+        delta: number
     ) => {
-        const existingKey = Object.keys(services).find((service) => normalizeServiceKind(service) === kind);
+        if (delta === 0) {
+            return services;
+        }
 
-        if (!isEnabled) {
+        // The list keys services as the agent spelled the kind ("ssh",
+        // "HTTP"); write back under the key already there so the card's
+        // normalising lookup never sees two entries for one kind.
+        const existingKey = Object.keys(services).find((service) => normalizeServiceKind(service) === kind);
+        const key = existingKey ?? kind;
+        const next = (existingKey ? services[existingKey] : 0) + delta;
+
+        if (next <= 0) {
             if (!existingKey) {
                 return services;
             }
@@ -1082,27 +1099,18 @@ export default function Nodes() {
             return rest;
         }
 
-        if (existingKey) {
-            return services;
-        }
-
-        return { ...services, [kind]: 1 };
+        return { ...services, [key]: next };
     };
 
-    const updateServiceInNode = (nodeId: string, kind: string, isEnabled: boolean) => {
+    const updateServiceInNode = (nodeId: string, kind: string, delta: number) => {
         const updateNodeServices = (entry: TunnelNode) => (
             entry.id === nodeId
-                ? { ...entry, services: upsertServiceCount(entry.services ?? {}, kind, isEnabled) }
+                ? { ...entry, services: adjustServiceCount(entry.services ?? {}, kind, delta) }
                 : entry
         );
 
         setNodes((prev) => prev.map(updateNodeServices));
     };
-
-    const updateSshServiceInNode = (nodeId: string, isEnabled: boolean) => updateServiceInNode(nodeId, 'SSH', isEnabled);
-    const updateSftpServiceInNode = (nodeId: string, isEnabled: boolean) => updateServiceInNode(nodeId, 'SFTP', isEnabled);
-    const updateHttpProxyServiceInNode = (nodeId: string, isEnabled: boolean) =>
-        updateServiceInNode(nodeId, 'HTTP', isEnabled);
 
     const submitEnableSsh = async () => {
         if (!nodeToEnableSsh) return;
@@ -1200,7 +1208,7 @@ export default function Nodes() {
                 channel.connect();
             });
 
-            updateSshServiceInNode(nodeId, true);
+            updateServiceInNode(nodeId, 'SSH', isUpdate ? 0 : 1);
             toast.success(isUpdate ? 'SSH service updated' : 'SSH service created');
             closeEnableSshDialog();
         } catch (err) {
@@ -1290,7 +1298,7 @@ export default function Nodes() {
                 channel.connect();
             });
 
-            updateSshServiceInNode(nodeId, false);
+            updateServiceInNode(nodeId, 'SSH', -1);
             toast.success('SSH service deleted');
             closeDisableSshDialog();
         } catch (err) {
@@ -1396,7 +1404,7 @@ export default function Nodes() {
                 channel.connect();
             });
 
-            updateSftpServiceInNode(nodeId, true);
+            updateServiceInNode(nodeId, 'SFTP', isUpdate ? 0 : 1);
             toast.success(isUpdate ? 'SFTP service updated' : 'SFTP service created');
             closeEnableSftpDialog();
         } catch (err) {
@@ -1486,7 +1494,7 @@ export default function Nodes() {
                 channel.connect();
             });
 
-            updateSftpServiceInNode(nodeId, false);
+            updateServiceInNode(nodeId, 'SFTP', -1);
             toast.success('SFTP service deleted');
             closeDisableSftpDialog();
         } catch (err) {
@@ -1587,7 +1595,7 @@ export default function Nodes() {
                 channel.connect();
             });
 
-            updateHttpProxyServiceInNode(nodeId, true);
+            updateServiceInNode(nodeId, 'HTTP', isUpdate ? 0 : 1);
             toast.success(isUpdate ? 'HTTP service updated' : 'HTTP service created');
             closeEnableHttpProxyDialog();
         } catch (err) {
@@ -1677,7 +1685,7 @@ export default function Nodes() {
                 channel.connect();
             });
 
-            updateHttpProxyServiceInNode(nodeId, false);
+            updateServiceInNode(nodeId, 'HTTP', -1);
             toast.success('HTTP service deleted');
             closeDisableHttpProxyDialog();
         } catch (err) {
