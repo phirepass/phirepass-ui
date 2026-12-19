@@ -3,9 +3,14 @@ import { Container as ContainerIcon, Loader2 } from 'lucide-react';
 import type { TunnelNode } from '@/types/node';
 import { flagFromCountryCode, hasCoordinates, locationLabel } from '@/lib/geo';
 import { agentVersionNote } from '@/lib/node-features';
-import { LocationDetails } from '../LocationDetails';
-import { HIDDEN, formatDuration, serviceSummary, shortId } from './format';
-import { Chip, DetailRow, DetailSection } from './parts';
+import { HIDDEN, formatDuration, noteTone, serviceSummary, shortId } from './format';
+import { Chip, List, ListLabel, ListRow } from './parts';
+
+/** "38.72° N, 9.14° W". */
+function coordinates(latitude: number, longitude: number): string {
+    const part = (v: number, pos: string, neg: string) => `${Math.abs(v).toFixed(2)}° ${v >= 0 ? pos : neg}`;
+    return `${part(latitude, 'N', 'S')}, ${part(longitude, 'E', 'W')}`;
+}
 
 /**
  * MapLibre is WebGL and ~250 KB gzipped, so it is loaded only when an Overview
@@ -64,12 +69,13 @@ export function OverviewTab({ node, blurred, live, statusLabel }: OverviewTabPro
     const note = agentVersionNote(agentVersion, server?.version);
 
     const addresses = (
-        <dl>
-            {publicIp ? <DetailRow label="Public address" value={hide(publicIp)} mono /> : null}
-            {place ? <DetailRow label="Location" value={<>{flag ? <span aria-hidden="true">{flag} </span> : null}{place}</>} /> : null}
-            {provider ? <DetailRow label="Provider" value={provider} /> : null}
+        <List>
+            {publicIp ? <ListRow label="Public address" value={hide(publicIp)} mono /> : null}
+            {/* With a map the place is on it; without one it is a row. */}
+            {place && !plottable ? <ListRow label="Location" value={<>{flag ? <span aria-hidden="true">{flag} </span> : null}{place}</>} /> : null}
+            {provider ? <ListRow label="Provider" value={provider} /> : null}
             {seenIp ? (
-                <DetailRow
+                <ListRow
                     label="Seen by the server"
                     mono
                     value={(
@@ -80,61 +86,70 @@ export function OverviewTab({ node, blurred, live, statusLabel }: OverviewTabPro
                     )}
                 />
             ) : null}
-            {localIp ? <DetailRow label="Local address" value={hide(localIp)} mono /> : null}
-            {cidr ? <DetailRow label="Network" value={`${hide(cidr)}${iface ? ` on ${iface}` : ''}`} mono /> : null}
+            {localIp ? <ListRow label="Local address" value={hide(localIp)} mono /> : null}
+            {cidr ? <ListRow label="Network" value={`${hide(cidr)}${iface ? ` on ${iface}` : ''}`} mono /> : null}
             {gatewayIp || gatewayMac ? (
-                <DetailRow label="Gateway" value={[gatewayIp, gatewayMac].filter(Boolean).map(hide).join(' · ')} mono />
+                <ListRow label="Gateway" value={[gatewayIp, gatewayMac].filter(Boolean).map(hide).join(' · ')} mono />
             ) : null}
-            <DetailRow label="MAC address" value={hide(mac || 'Unknown')} mono />
-        </dl>
+            <ListRow label="MAC address" value={hide(mac || 'Unknown')} mono />
+        </List>
     );
 
     return (
-        <div className="space-y-5">
+        <div>
             {!live ? (
-                <p className="rounded-md border border-hairline bg-secondary/50 px-3 py-2 text-[12px] text-muted-foreground">
-                    {statusLabel}. Figures below are from the node&apos;s last report.
-                </p>
+                <div className="nd-banner border-[var(--nd-h)] bg-white/[0.03]">
+                    <span>{statusLabel}. Figures below are from the node&apos;s last report.</span>
+                </div>
             ) : null}
 
-            <div className={plottable ? 'grid gap-4 sm:grid-cols-[minmax(0,15rem)_minmax(0,1fr)]' : undefined}>
+            <div className={plottable ? 'nd-ov' : undefined}>
                 {plottable ? (
-                    <div className="h-44 overflow-hidden rounded-lg border border-hairline sm:h-auto sm:min-h-[13rem]">
+                    <div className="nd-map">
                         {/* Mounted only while Overview is open, which keeps MapLibre
                             to a single WebGL context. */}
                         <NodeLocationDetailMap
                             latitude={publicInfo.latitude}
                             longitude={publicInfo.longitude}
                             label={place || node.name}
-                            className="h-full w-full"
+                            className="absolute inset-0"
                         />
+                        <div className="nd-maplbl">
+                            <span>{flag ? <span aria-hidden="true">{flag} </span> : null}{place || 'Approximate location'}</span>
+                            <span className="max-sm:hidden">{blurred ? HIDDEN : coordinates(publicInfo.latitude, publicInfo.longitude)}</span>
+                        </div>
                     </div>
                 ) : null}
-                <DetailSection title="Addresses">{addresses}</DetailSection>
+                <div>
+                    <ListLabel>Addresses</ListLabel>
+                    {addresses}
+                </div>
             </div>
 
             {container ? (
-                <p className="flex items-center gap-2 rounded-md border border-lime/35 bg-lime/10 px-3 py-2 text-xs text-lime">
-                    <ContainerIcon className="h-3.5 w-3.5 shrink-0" />
-                    The agent runs inside a container, so the local addresses are likely the container
-                    network&apos;s rather than the host&apos;s.
-                </p>
+                <div className="nd-banner mb-0 mt-4 border-[rgba(251,191,36,0.4)] bg-[rgba(251,191,36,0.06)]">
+                    <span className="flex items-center gap-2">
+                        <ContainerIcon className="h-3.5 w-3.5 shrink-0 text-[var(--nd-am)]" />
+                        The agent runs inside a container, so the local addresses are likely the container
+                        network&apos;s rather than the host&apos;s.
+                    </span>
+                </div>
             ) : null}
 
-            <div className="grid gap-x-6 gap-y-5 sm:grid-cols-2">
-                <DetailSection title="Agent and server">
-                    <dl>
-                        <DetailRow
+            <div className="nd-two">
+                <div>
+                    <ListLabel>Agent and server</ListLabel>
+                    <List>
+                        <ListRow
                             label="Agent"
-                            mono
                             value={(
                                 <>
-                                    {agentVersion || 'Unknown'}
-                                    {note ? <Chip tone={note.tone} className="ml-1.5">{note.text}</Chip> : null}
+                                    <span className="nd-mono">{agentVersion || 'Unknown'}</span>
+                                    {note ? <Chip tone={noteTone(note.tone)} className="ml-1.5">{note.text}</Chip> : null}
                                 </>
                             )}
                         />
-                        <DetailRow
+                        <ListRow
                             label="Connected to"
                             mono
                             title={server?.id ?? undefined}
@@ -142,27 +157,22 @@ export function OverviewTab({ node, blurred, live, statusLabel }: OverviewTabPro
                                 ? [server.name ?? (server.id ? shortId(server.id) : null), server.version].filter(Boolean).join(' · ')
                                 : node.is_online ? 'Unknown' : 'Not connected'}
                         />
-                        {node.is_online ? <DetailRow label="Connected for" value={formatDuration(node.connected_for_secs)} /> : null}
-                        <DetailRow label="Node ID" value={shortId(node.id)} mono title={node.id} />
-                    </dl>
-                </DetailSection>
-                <DetailSection title="Machine">
-                    <dl>
-                        <DetailRow label="Uptime" value={formatDuration(node.stats.host_uptime_secs)} />
-                        {container !== null ? <DetailRow label="Runs in a container" value={container ? 'Yes' : 'No'} /> : null}
-                        <DetailRow label="Services" value={serviceSummary(node.services)} />
+                        {node.is_online ? <ListRow label="Connected for" value={formatDuration(node.connected_for_secs)} /> : null}
+                        <ListRow label="Node ID" value={shortId(node.id)} mono title={node.id} />
+                    </List>
+                </div>
+                <div>
+                    <ListLabel>Machine</ListLabel>
+                    <List>
+                        <ListRow label="Uptime" value={formatDuration(node.stats.host_uptime_secs)} />
+                        {container !== null ? <ListRow label="Runs in a container" value={container ? 'Yes' : 'No'} /> : null}
+                        <ListRow label="Services" value={serviceSummary(node.services)} />
                         {node.monitor_count !== undefined ? (
-                            <DetailRow label="Monitors on this node" value={String(node.monitor_count)} mono />
+                            <ListRow label="Monitors on this node" value={String(node.monitor_count)} />
                         ) : null}
-                    </dl>
-                </DetailSection>
+                    </List>
+                </div>
             </div>
-
-            {publicInfo ? (
-                <DetailSection title={`Public address${place ? ` · ${place}` : ''}`}>
-                    <LocationDetails location={publicInfo} blurred={blurred} />
-                </DetailSection>
-            ) : null}
         </div>
     );
 }

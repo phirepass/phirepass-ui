@@ -1,24 +1,34 @@
-import { useEffect, useState } from 'react';
-import { Loader2 } from 'lucide-react';
-import { toast } from 'sonner';
-import { Switch } from '@/components/ui/switch';
-import { NODE_FEATURES, type NodeFeaturesResponse } from '@/lib/node-features';
+import { useEffect, useState, type ReactNode } from 'react';
+import { LAN_DISCOVERY, NODE_FEATURES, type NodeFeaturesResponse } from '@/lib/node-features';
 import { setNodeFeature } from '@/lib/node-feature-mutations';
 import type { MutationTarget } from '@/lib/service-mutations';
+import type { NodeDevicesResponse } from '@/types/lan';
+import { since } from './device-display';
+import { HIDDEN } from './format';
+import { PowerIcon, RadarIcon } from './icons';
+import { ListLabel } from './parts';
+import type { Notify } from './popup-toast';
 
 interface FeaturesTabProps {
     node: MutationTarget & { name: string };
     wsEndpoint: string;
+    blurred?: boolean;
+    notify: Notify;
     /** Called after a switch changes, so the Devices tab can reload. */
     onChanged?: () => void;
 }
 
+/** A status line: a dot (or a spinner) and what the feature is doing. */
+type Status = { tone: '' | 'ok' | 'am' | 'spin'; text: string };
+
 /**
  * Per-node switches: what this machine may do beyond reaching its services.
- * Off until switched on; each switch says why when it cannot be.
+ * Off until switched on; each says what it is doing, or why it cannot.
  */
-export function FeaturesTab({ node, wsEndpoint, onChanged }: FeaturesTabProps) {
+export function FeaturesTab({ node, wsEndpoint, blurred = false, notify, onChanged }: FeaturesTabProps) {
     const [state, setState] = useState<NodeFeaturesResponse | null>(null);
+    // The network, for the status lines: what is scanned, by whom, how much was found.
+    const [lan, setLan] = useState<NodeDevicesResponse | null>(null);
     const [error, setError] = useState<string | null>(null);
     const [busy, setBusy] = useState<string | null>(null);
 
@@ -29,11 +39,15 @@ export function FeaturesTab({ node, wsEndpoint, onChanged }: FeaturesTabProps) {
         let disposed = false;
         const fetchFeatures = async () => {
             try {
-                const response = await fetch(`/api/nodes/${node.id}/features`, { cache: 'no-store' });
-                const body = await response.json();
+                const [features, devices] = await Promise.all([
+                    fetch(`/api/nodes/${node.id}/features`, { cache: 'no-store' }),
+                    fetch(`/api/nodes/${node.id}/devices`, { cache: 'no-store' }),
+                ]);
+                const body = await features.json();
                 if (disposed) return;
-                if (!response.ok) throw new Error(body.error ?? 'Could not load the features');
+                if (!features.ok) throw new Error(body.error ?? 'Could not load the features');
                 setState(body as NodeFeaturesResponse);
+                setLan(devices.ok ? (await devices.json()) as NodeDevicesResponse : null);
                 setError(null);
             } catch (e) {
                 if (!disposed) setError(e instanceof Error ? e.message : String(e));
@@ -50,10 +64,10 @@ export function FeaturesTab({ node, wsEndpoint, onChanged }: FeaturesTabProps) {
         try {
             await setNodeFeature(wsEndpoint, node, key, enabled);
             const title = NODE_FEATURES.find((f) => f.key === key)?.title ?? key;
-            toast.success(`${title} is ${enabled ? 'on' : 'off'} for ${node.name}`);
+            notify(`${title} is ${enabled ? 'on' : 'off'} for ${node.name}.`);
             onChanged?.();
         } catch (e) {
-            toast.error(e instanceof Error ? e.message : String(e));
+            notify(e instanceof Error ? e.message : String(e), { tone: 'error' });
         } finally {
             setBusy(null);
             setTick((t) => t + 1);
@@ -65,24 +79,55 @@ export function FeaturesTab({ node, wsEndpoint, onChanged }: FeaturesTabProps) {
     }
     if (!state) {
         return (
-            <div className="flex items-center gap-2 text-[13px] text-muted-foreground">
-                <Loader2 className="h-4 w-4 animate-spin" /> Loading features…
+            <div className="flex items-center gap-2 text-[13px] text-[var(--nd-m)]">
+                <span className="nd-spin" aria-hidden="true" /> Loading features…
             </div>
         );
     }
 
+    const network = lan?.network ?? null;
+    const cidr = network?.cidr ? (blurred ? HIDDEN : network.cidr) : null;
+
+    const statusOf = (key: string, enabled: boolean, tooOld: boolean, unavailable: boolean, reason: string | null): Status => {
+        const spec = NODE_FEATURES.find((f) => f.key === key);
+        if (tooOld) {
+            return { tone: 'am', text: `Update needed · needs agent ${spec?.minAgentVersion ?? 'a newer one'} or later; this node runs ${state.agent_version ?? 'an older one'}.` };
+        }
+        if (unavailable) return { tone: 'am', text: `Not available · ${reason ?? 'the agent cannot run this here.'}` };
+        if (key === LAN_DISCOVERY) {
+            if (!enabled) return { tone: '', text: 'Off · nothing is sent.' };
+            if (!network) {
+                return state.online
+                    ? { tone: 'spin', text: 'First sweep of the network · about 25 seconds' }
+                    : { tone: '', text: 'On · the first sweep runs when the node is back.' };
+            }
+            if (!network.scanner_is_this_node && network.scanner_name) {
+                return {
+                    tone: '',
+                    text: `Standby · ${network.scanner_name} already scans this network. This node takes over if ${network.scanner_name} goes quiet for 15 minutes.`,
+                };
+            }
+            const count = lan?.devices.length ?? 0;
+            return {
+                tone: 'ok',
+                text: `Scanning ${cidr ?? 'the network'} · ${count} ${count === 1 ? 'device' : 'devices'}${network.scanned_at ? ` · last sweep ${since(network.scanned_at)}` : ''}`,
+            };
+        }
+        if (!enabled) return { tone: '', text: 'Off · this node sends no wake packets.' };
+        return { tone: 'ok', text: `On · wakes go out from ${node.name}${cidr ? ` to ${cidr}` : ''}` };
+    };
+
+    const icons: Record<string, ReactNode> = { [LAN_DISCOVERY]: <RadarIcon /> };
+
     return (
-        <div className="space-y-3">
-            <p className="text-[12px] text-muted-foreground">
-                Extra things this node can do on its own network. Each is off until you switch it on, and
-                only you and the workspace&apos;s administrators can change them.
-            </p>
+        <div>
             {!state.online ? (
-                <p className="rounded-md border border-hairline bg-secondary/50 px-3 py-2 text-[12px] text-muted-foreground">
-                    The node is offline. Switches can be changed once it is back.
-                </p>
+                <div className="nd-banner border-[var(--nd-h)] bg-white/[0.03]">
+                    <span>The node is offline. Switches can be changed once it is back.</span>
+                </div>
             ) : null}
-            <ul className="divide-y divide-hairline overflow-hidden rounded-lg border border-hairline">
+            <ListLabel>Network</ListLabel>
+            <div className="nd-group">
                 {NODE_FEATURES.map((spec) => {
                     const feature = state.features.find((f) => f.key === spec.key);
                     const enabled = feature?.enabled ?? false;
@@ -91,36 +136,39 @@ export function FeaturesTab({ node, wsEndpoint, onChanged }: FeaturesTabProps) {
                     // Switching off is always allowed; switching on needs a node
                     // that is here, new enough and able to.
                     const blocked = !state.online || (!enabled && (tooOld || unavailable));
-                    const why = !state.online
-                        ? null
-                        : tooOld
-                            ? `Needs agent ${spec.minAgentVersion} or later; this node runs ${state.agent_version ?? 'an older one'}.`
-                            : unavailable
-                                ? feature?.reason ?? 'The agent cannot run this here.'
-                                : null;
+                    const status = statusOf(spec.key, enabled, tooOld, unavailable, feature?.reason ?? null);
+                    const id = `feature-${node.id}-${spec.key}`;
                     return (
-                        <li key={spec.key} className="flex items-start gap-3 bg-foreground/[0.02] px-4 py-3">
-                            <div className="min-w-0 flex-1">
-                                <label htmlFor={`feature-${node.id}-${spec.key}`} className="text-[13.5px] font-medium text-foreground">
-                                    {spec.title}
-                                </label>
-                                <p className="mt-0.5 text-[12px] leading-[17px] text-muted-foreground">{spec.description}</p>
-                                {why ? <p className="mt-1 text-[12px] text-warning">{why}</p> : null}
-                            </div>
-                            <div className="flex shrink-0 items-center gap-2 pt-0.5">
-                                {busy === spec.key ? <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" /> : null}
-                                <Switch
-                                    id={`feature-${node.id}-${spec.key}`}
-                                    checked={enabled}
-                                    disabled={busy !== null || blocked}
-                                    onCheckedChange={(next) => void flip(spec.key, next)}
+                        <div key={spec.key} className="nd-feat">
+                            <span className="nd-ico">{icons[spec.key] ?? <PowerIcon />}</span>
+                            <span className="min-w-0">
+                                <label htmlFor={id}>{spec.title}</label>
+                                <small>{spec.description}</small>
+                                <span className="st">
+                                    {status.tone === 'spin' ? <span className="nd-spin" aria-hidden="true" /> : <i className={status.tone} />}
+                                    <span>{status.text}</span>
+                                </span>
+                            </span>
+                            <span className="flex items-center gap-2">
+                                {busy === spec.key ? <span className="nd-spin" aria-hidden="true" /> : null}
+                                <button
+                                    type="button"
+                                    id={id}
+                                    role="switch"
+                                    className="nd-tg"
+                                    aria-checked={enabled}
                                     aria-label={`${spec.title} for ${node.name}`}
+                                    disabled={busy !== null || blocked}
+                                    onClick={() => void flip(spec.key, !enabled)}
                                 />
-                            </div>
-                        </li>
+                            </span>
+                        </div>
                     );
                 })}
-            </ul>
+            </div>
+            <p className="nd-note">
+                Only this node&apos;s owner and organisation admins can change features. Each switch records who changed it.
+            </p>
         </div>
     );
 }

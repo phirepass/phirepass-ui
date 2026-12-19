@@ -39,13 +39,51 @@ export function deviceMaker(d: DisplayableDevice): string | null {
     return d.model && d.vendor && d.model !== d.vendor ? d.vendor : null;
 }
 
+/** The Wake-on-LAN chip: short, because it sits in a column of its own. */
 export const WOL_LABEL: Record<DisplayableDevice['wol'], string> = {
-    works: 'Wakes',
-    on: 'Wake-on-LAN on',
-    off: 'Wake-on-LAN off',
-    unknown: 'Not tried',
-    unlikely: 'Unlikely to wake',
+    works: 'Works',
+    on: 'On',
+    off: 'Off',
+    unknown: 'Unknown',
+    unlikely: 'Unlikely',
 };
+
+/** What a device's icon draws. */
+export type DeviceKind = 'phone' | 'laptop' | 'desktop' | 'tv' | 'printer' | 'nas' | 'router' | 'board' | 'plug' | 'other';
+
+// First match wins, so the narrower words come before the broader ones.
+const KIND_WORDS: [DeviceKind, RegExp][] = [
+    ['phone', /iphone|ipad|pixel|galaxy|android|phone|\btab\b|-tab-|tablet|oneplus|xiaomi|redmi|huawei|oppo|motorola/],
+    ['laptop', /macbook|laptop|notebook|thinkpad|latitude|xps|zenbook|vivobook|ideapad|surface/],
+    ['tv', /\btv\b|-tv|tv-|webos|bravia|roku|chromecast|apple ?tv|fire ?tv|shield|sonos|kodi|androidtv/],
+    ['printer', /printer|laserjet|officejet|deskjet|epson|brother|canon|\bhl-|\bmfc-/],
+    ['nas', /synology|qnap|diskstation|\bnas\b|-nas|nas-|truenas|unraid|server/],
+    ['router', /router|gateway|fritz|unifi|ubiquiti|eero|deco|mesh|access ?point|\bap\b|calix|mikrotik|openwrt|netgear|asus ?rt|tp-?link ?archer/],
+    ['board', /raspberry|\brpi|\bpi-|-pi\b|nabu casa|home ?assistant|arduino|odroid|orange ?pi|jetson/],
+    ['plug', /espressif|shelly|tasmota|sonoff|tuya|kasa|plug|bulb|lamp|light|switch|kickr|esp32|esp8266|wled/],
+    ['desktop', /desktop|-pc\b|\bpc\b|imac|mac ?mini|mac ?studio|workstation|optiplex|nuc/],
+];
+
+/**
+ * A guess at what a device is, from its name, its maker and what the network
+ * said about it, for the icon beside it. Wrong guesses only cost an icon.
+ */
+export function deviceKind(d: DisplayableDevice & { discovered_name?: string | null }): DeviceKind {
+    if (d.is_gateway) return 'router';
+    const words = [d.name, d.discovered_name, d.node_name, d.model, d.vendor]
+        .filter((w): w is string => Boolean(w))
+        .join(' ')
+        .toLowerCase();
+    for (const [kind, pattern] of KIND_WORDS) {
+        if (pattern.test(words)) return kind;
+    }
+    // A PhirePass agent runs on a computer of some kind, private address or not.
+    if (d.is_agent) return 'desktop';
+    // Otherwise phones and tablets are what use private addresses.
+    if (d.private_mac) return 'phone';
+    if (/intel|asustek|gigabyte|micro-star|msi|dell|lenovo|hewlett|\bhp\b|acer|realtek|apple/.test(words)) return 'desktop';
+    return 'other';
+}
 
 /** "just now", "4 min ago", "3 h ago", "2 days ago". */
 export function since(iso: string | null, now: number = Date.now()): string {

@@ -61,8 +61,8 @@ test('an older agent is refused and an unknown version is let through', () => {
 });
 
 test('an agent beside its server: same, behind, ahead, unknown', () => {
-    assert.deepEqual(agentVersionNote('0.1.387', '0.1.387'), { tone: 'ok', text: 'Same as its server' });
-    assert.deepEqual(agentVersionNote('0.1.371', '0.1.387'), { tone: 'warn', text: 'Older than the server (0.1.387)' });
+    assert.deepEqual(agentVersionNote('0.1.387', '0.1.387'), { tone: 'ok', text: 'Latest' });
+    assert.deepEqual(agentVersionNote('0.1.371', '0.1.387'), { tone: 'warn', text: 'Behind the server (0.1.387)' });
     assert.equal(agentVersionNote('0.1.390', '0.1.387'), null, 'newer is nothing to act on');
     assert.equal(agentVersionNote('', '0.1.387'), null);
     assert.equal(agentVersionNote('0.1.387', null), null);
